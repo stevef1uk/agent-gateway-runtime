@@ -62,7 +62,7 @@ services:
       retries: 5
 
   gateway:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -103,6 +103,9 @@ services:
       - GATEWAY_MAX_CONCURRENT_REQUESTS=${GATEWAY_MAX_CONCURRENT_REQUESTS:-}
       - GATEWAY_MAX_BODY_BYTES=${GATEWAY_MAX_BODY_BYTES:-}
       - GATEWAY_TRUSTED_PROXIES=${GATEWAY_TRUSTED_PROXIES:-}
+      # Optional 32-byte (64-char hex or base64) key for AES-256-GCM encryption
+      # of Console-stored upstream credentials at rest in Postgres.
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
       # Telegram approval notifications: values come from demo/.env (gitignored)
       # exported via the shell env; empty = channel off. Run compose FROM THIS
       # DIRECTORY so demo/.env is picked up (or export the variables yourself).
@@ -131,7 +134,7 @@ services:
   # Dedicated API PEP for the Console's catalog-demo example. Local Compose
   # does not dynamically provision PEPs for arbitrary Wizard entries.
   gateway-api-catalog-demo:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway-api-catalog-demo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -144,6 +147,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Set a high-entropy JWT_SECRET in demo/.env}
       - JWT_ISSUER=agent-gateway
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
       - UPSTREAM_PATH_PREFIX=/api-catalog-demo
       - UPSTREAM_URL=${CATALOG_DEMO_UPSTREAM_URL:-https://jsonplaceholder.typicode.com}
     volumes:
@@ -161,7 +165,7 @@ services:
 
   # Dedicated API PEP for the Console's Open-Meteo Geocoding example.
   gateway-api-geocoding:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway-api-geocoding
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -174,6 +178,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Set a high-entropy JWT_SECRET in demo/.env}
       - JWT_ISSUER=agent-gateway
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
       # The governed route includes the service name; remove it before
       # forwarding to Open-Meteo's /v1/search endpoint.
       - UPSTREAM_PATH_PREFIX=/api-geocoding
@@ -193,7 +198,7 @@ services:
 
   # Dedicated API PEP for the Console's JSONPlaceholder Users example.
   gateway-api-users:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway-api-users
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -206,6 +211,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Set a high-entropy JWT_SECRET in demo/.env}
       - JWT_ISSUER=agent-gateway
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
       - UPSTREAM_PATH_PREFIX=/api-users
       - UPSTREAM_URL=${USERS_API_UPSTREAM_URL:-https://jsonplaceholder.typicode.com}
     volumes:
@@ -225,7 +231,7 @@ services:
   # demoapi's counting echo accepts /refunds and makes approval execution
   # visible; JSONPlaceholder does not implement a /refunds resource.
   gateway-api-refunds:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway-api-refunds
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -252,6 +258,9 @@ services:
       - GATEWAY_MAX_CONCURRENT_REQUESTS=${GATEWAY_MAX_CONCURRENT_REQUESTS:-}
       - GATEWAY_MAX_BODY_BYTES=${GATEWAY_MAX_BODY_BYTES:-}
       - GATEWAY_TRUSTED_PROXIES=${GATEWAY_TRUSTED_PROXIES:-}
+      # Optional 32-byte (64-char hex or base64) key for AES-256-GCM encryption
+      # of Console-stored upstream credentials at rest in Postgres.
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
     volumes:
       - ./keys:/keys:ro
       - ./keys/license.token:/licences/gateway.token:ro
@@ -269,7 +278,7 @@ services:
   # Demo 9 — CRM MCP server PEP. UPSTREAM_URL is per-instance,
   # so MCP CRM traffic gets its own PEP here: /mcp in, mcpsrv:8091 out.
   gateway-mcp:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway-mcp
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -285,6 +294,7 @@ services:
       # every gateway must validate with Authz's shared signing key/issuer.
       - JWT_SECRET=${JWT_SECRET:?Set a high-entropy JWT_SECRET in demo/.env}
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
       # CRM MCP server (Demo 9)
       - UPSTREAM_URL=http://mcpsrv:8091
       # MCP One Ring OAuth layer (Claude remote connector + any MCP client):
@@ -325,7 +335,7 @@ services:
 
   # Dedicated Gateway PEP fronting the Emotion Detection MCP server
   gateway-mcp-emotion:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     container_name: agent-gateway-gateway-mcp-emotion
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -340,6 +350,8 @@ services:
       # every gateway must validate with Authz's shared signing key/issuer.
       - JWT_SECRET=${JWT_SECRET:?Set a high-entropy JWT_SECRET in demo/.env}
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
+      - UPSTREAM_PATH_PREFIX=/mcp-emotion
       - UPSTREAM_URL=http://emotion-mcp:9000
       - OAUTH_ENABLED=1
       - OAUTH_ISSUER_URL=${OAUTH_PUBLIC_BASE_EMOTION:-http://localhost:${GATEWAY_MCP_EMOTION_HOST_PORT:-8086}}
@@ -424,7 +436,7 @@ services:
       retries: 5
 
   web:
-    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.62@sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2}  # All built-in API Wizard examples
+    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.63@sha256:605b42b6b296b12624736efd2f92b112cc4166a27f2a4b9d98b48db3bbcfa478}  # All built-in API Wizard examples
     container_name: agent-gateway-web
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -448,6 +460,7 @@ services:
       # Its Compose PEP is separately wired to demoapi for a working /refunds route.
       - REFUNDS_API_UPSTREAM_URL=${REFUNDS_API_UPSTREAM_URL:-https://jsonplaceholder.typicode.com}
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:-}
       - PUBLIC_SIGNUP_ENABLED=0
       - WEB_ADMIN_EMAILS=${WEB_ADMIN_EMAILS:-alice@example.com}
       - DEMO_UI=1                     # serve the R&D pages (/demo.html, /policy.html); production omits this

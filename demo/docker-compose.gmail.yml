@@ -25,7 +25,7 @@ services:
     # No published port, no membership of the agent/default network.
 
   gateway-gmail:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:f45c539a3cffe4dc5de042af2569abc41851caab5ee8c3e0b6cb4de64bc61de6}
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     env_file: [./gmail/credentials/operator.env]
