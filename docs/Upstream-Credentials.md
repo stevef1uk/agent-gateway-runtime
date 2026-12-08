@@ -63,14 +63,47 @@ If a static route in `CREDENTIALS_*_PATH` matches a request path, it takes prece
 
 ### External providers over a Unix socket
 
-Gateway builds with the `external` adapter can use separately deployed
-providers without rebuilding the gateway:
+The `external` adapter is available in staged gateway image `1.0.39`; the
+default Compose gateway `1.0.38` does not include it. The staged image is not
+covered by the current main-release signatures. With a gateway build that
+includes the adapter, an independently deployed provider can be selected
+without rebuilding the gateway.
 
 ```json
-{"credential_providers":[{"id":"my-provider","type":"external","config":{"socket":"/run/credential-provider/provider.sock"}}]}
+{
+  "credential_providers": [
+    {
+      "id": "my-provider",
+      "type": "external",
+      "config": {"socket": "/run/credential-provider/provider.sock"}
+    }
+  ],
+  "credential_routing": [
+    {
+      "resource": "/api/search",
+      "upstream": "https://search.example.com",
+      "credential_provider": "my-provider",
+      "credential_reference": "search-key",
+      "injection": {"type": "api_key", "header": "X-API-Key"}
+    }
+  ]
+}
 ```
 
-Configuration is loaded on gateway startup. `GET /v1/health` over the socket
+Save the combined file on the gateway host, mount it read-only into the
+gateway container, and set `CREDENTIALS_CONFIG_PATH` to its **container**
+path. Deploy a provider implementing the protocol below and mount its socket
+directory at the same path specified in `config.socket`. The provider maps the
+route's `credential_reference` to its store; it is not automatically an
+OpenBao path. `credential_provider` in the route must match the provider's
+`id`. The `resource` is the canonical governed path, and the trusted route
+chooses the upstream and injection. Private or loopback upstreams are
+rejected by default; `CREDENTIALS_ALLOW_PRIVATE_UPSTREAMS=true` is for the
+local demo only.
+
+Configuration is loaded on gateway startup: recreate or restart the gateway
+after changing the JSON or adding a provider. The provider's
+`GET /v1/health` over the socket
 must return `204`. `POST /v1/credential` receives a JSON object with verified
 `provider_id`, `credential_reference`, `agent_id`, `user_id`, `delegation_id`,
 `resource`, `action` and optional `audience`, `scopes`, `environment`,
@@ -89,9 +122,13 @@ request credentials; one that can replace the socket can impersonate the
 provider. The protocol is not authenticated independently of socket access;
 do not expose it through a TCP proxy. Providers can see secrets and request
 identity metadata and must not log them. There is no credential cache.
+For a real store integration, use an independently secured provider with
+least-privilege store access, authenticated encrypted store connections,
+securely provisioned credentials, and appropriate secret rotation. The
+included OpenBao provider is a hard-coded local demonstration, not a
+general-purpose production connector.
 
 See the [local mock and OpenBao demonstration](Demos.md#credential-provider-demo--mock-and-openbao).
-The currently published default gateway image does not yet include this adapter.
 
 ---
 

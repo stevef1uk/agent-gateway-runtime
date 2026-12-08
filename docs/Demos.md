@@ -114,10 +114,14 @@ When you are done trying the demos, run `make clean` from the repo root (or `cd 
 
 This local-only demo exercises the same gateway image first with its built-in
 mock provider and then with a separately deployed OpenBao provider over a Unix
-socket. It requires a gateway image containing the external adapter; the
-currently published default gateway image does not contain it. For local
-development set `CREDENTIAL_DEMO_IMAGE` to the locally built test image.
-The image is not published by these commands.
+socket. The default Compose gateway is still `1.0.38` and does not contain the
+external adapter. This demo explicitly selects the staged `1.0.39` image;
+it does not change the default image or `latest`.
+
+The `1.0.39` digest below is **not covered by the current main-release
+signatures**, which cover gateway `1.0.38`. The staged image has not yet been
+added to the signing workflow. Do not treat it as a signed release; follow
+the [image verification guide](Container-Image-Security.md) after it is signed.
 
 The overlay deliberately uses OpenBao **dev mode**, a public root token,
 plaintext HTTP within the Compose network, fixed test secrets, and a private
@@ -125,17 +129,25 @@ upstream exception. It is not a production deployment or a penetration-test
 environment. OpenBao data is ephemeral. The provider is a minimal fixture,
 not a production OpenBao integration.
 
-From `demo/`, set the image and start the mock test:
+Requirements: a working Docker/Compose installation, `curl`, `python3` and
+`openssl`; the runtime demo's existing key and licence files under
+`demo/keys/`; and available loopback ports 8080, 8081, 8082, 5556 and 8095.
+Use the local Dex fixture, not an external-IdP configuration. From the
+repository root:
 
 ```bash
-export CREDENTIAL_DEMO_IMAGE=stevef1uk/agent-gateway-gateway:external-provider-test
+cd demo
+export CREDENTIAL_DEMO_IMAGE='docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3'
 ./ensure-secrets.sh
-DEX_ISSUER_URL=http://dex:5556/dex OIDC_CONNECTOR_ID= WEB_ADMIN_EMAILS=alice@example.com \
+CREDENTIAL_DEMO_CONFIG=./credential-provider/mock.json \
+  DEX_ISSUER_URL=http://dex:5556/dex OIDC_CONNECTOR_ID= WEB_ADMIN_EMAILS=alice@example.com \
   docker compose -f docker-compose.yml -f docker-compose.credentials.yml up -d --build --wait gateway tokensvc
 bash credential-provider-demo.sh mock
 ```
 
-Switch only the gateway configuration to the external provider and run again:
+The first run uses [`mock.json`](../demo/credential-provider/mock.json). To
+switch to OpenBao, recreate the gateway with
+[`openbao.json`](../demo/credential-provider/openbao.json) and run the test:
 
 ```bash
 CREDENTIAL_DEMO_CONFIG=./credential-provider/openbao.json \
@@ -144,13 +156,27 @@ CREDENTIAL_DEMO_CONFIG=./credential-provider/openbao.json \
 bash credential-provider-demo.sh openbao
 ```
 
-Both runs check direct upstream rejection, authorized injection despite a
-spoofed header, an out-of-scope denial, and audit metadata without the test
-secret. The OpenBao provider reads the KV value on every authorized request;
-there is no credential cache. The OpenBao run also rotates and restores the
-test key and stops and restarts the provider to check fail-closed behaviour.
-To stop the demo services, use the same Compose
-files with `down` (without `-v` if you want to retain existing volumes).
+The overlay starts an ephemeral OpenBao dev server, initializes KV v2
+`secret/gateway/search` with the fixture key, and starts the provider and a
+key-protected test API. The provider only accepts agent
+`credential-demo-agent`, resource `/credential-demo`, action `read` and
+reference `demo-search`. It reads the `value` field from OpenBao on every
+authorized request; the gateway does not cache credentials.
+
+Both runs should print `OK` for direct access **401**, gateway access **200**,
+out-of-scope **403**, and audit metadata without the fixture key. The OpenBao
+run additionally changes the stored key (the unchanged test API returns
+**401**), restores it (**200**), stops the provider (**503**), and restarts it
+(**200**). The script attempts to restore the key and provider on failure.
+An overlay `up` can run the initializer again and reset the fixture key.
+
+If a check fails, use the same image variable and Compose files with `ps` or
+`logs gateway credential-provider openbao`. Check that the selected config
+matches the script argument, the provider is running, and the gateway and
+provider can access the shared socket. Logs from this insecure fixture can
+contain demo credentials; do not publish them. To stop the stack use the same
+Compose files with `down`; this stops the **whole demo Compose project**.
+Omit `-v` to retain existing volumes.
 
 ## `demo/.env` — every variable at a glance
 
