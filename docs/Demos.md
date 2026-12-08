@@ -29,10 +29,9 @@ docker compose \
 ./demo.sh
 ```
 
-The base Compose file defaults to digest-pinned main images for the four
-Agent Gateway services and pulls them if they are not already present.
-Gateway `1.0.39` is awaiting a publisher signature; see the
-[image verification guide](Container-Image-Security.md).
+The base Compose file defaults to signed, digest-pinned main images for the
+four Agent Gateway services and pulls them if they are not already present.
+See the [image verification guide](Container-Image-Security.md).
 To test the exact local `security-test` images used by STRIX, explicitly set
 the four image overrides as described in the
 [Deployment Guide](Deployment-Guide.md#local-google-idp-test).
@@ -119,10 +118,8 @@ mock provider and then with a separately deployed OpenBao provider over a Unix
 socket. The default Compose gateway `1.0.39` contains the external adapter.
 The overlay explicitly selects the same image by digest.
 
-The `1.0.39` digest below is **not covered by the current main-release
-signatures**, which cover gateway `1.0.38`. The signing workflow targets
-`1.0.39` but must still be run. Do not treat it as a signed release; follow
-the [image verification guide](Container-Image-Security.md) after it is signed.
+The `1.0.39` digest below is signed by the main-release workflow. Verify it
+using the [image verification guide](Container-Image-Security.md).
 
 The overlay deliberately uses OpenBao **dev mode**, a public root token,
 plaintext HTTP within the Compose network, fixed test secrets, and a private
@@ -215,7 +212,7 @@ responses.
 | `DEX_UPSTREAM_REDIRECT_URI` | Dex external connector | OAuth callback registered with the provider; must match the configured public Dex issuer's `/callback` URL. |
 | `OAUTH_PUBLIC_BASE`, `OAUTH_PUBLIC_BASE_EMOTION` | CRM and Emotion MCP Gateway OAuth | Externally reachable base URLs for the respective MCP gateways; set when using a tunnel/cloud MCP client. Defaults use localhost and the configured host ports. |
 | `DEX_UID`, `DEX_GID` | Dex container user | Written by `configure-idp.py` to match the host owner of its mode-0600 generated config; normally leave these generated values alone. |
-| `AUTHZ_IMAGE`, `TOKENSVC_IMAGE`, `GATEWAY_IMAGE`, `WEB_IMAGE` | Compose image selection | Optional product-image overrides; defaults are digest-pinned main images. Gateway `1.0.39` is awaiting a signature. `security-test` tags are machine-local and cannot be pulled on another computer. See the [Deployment Guide](Deployment-Guide.md) for verification. |
+| `AUTHZ_IMAGE`, `TOKENSVC_IMAGE`, `GATEWAY_IMAGE`, `WEB_IMAGE` | Compose image selection | Optional product-image overrides; defaults are signed, digest-pinned main images. `security-test` tags are machine-local and cannot be pulled on another computer. See the [Deployment Guide](Deployment-Guide.md) for verification. |
 | `DEMOAPI_IMAGE`, `EMOTION_IMAGE`, `EMOTION_BASE_IMAGE`, `MCP_IMAGE`, `MCPSRV_IMAGE`, `FREERIDE_IMAGE` | Compose support-service image selection | Optional overrides for demo API, Emotion, MCP, and FreeRide images; normally leave the defaults unless deliberately testing another build. |
 | `CATALOG_DEMO_UPSTREAM_URL`, `GEOCODING_API_UPSTREAM_URL`, `USERS_API_UPSTREAM_URL`, `REFUNDS_API_UPSTREAM_URL` | Web console and dedicated API PEPs | Optional upstream URL overrides for the four built-in API Wizard examples. Defaults point to JSONPlaceholder or Open-Meteo. |
 | `PROXY_BASIC_AUTH`, `PROXY_BASIC_AUTH_CIDRS` | egress overlay → Gateway proxy | Enable Basic proxy authentication (default enabled) and restrict accepted source CIDRs (default `127.0.0.0/8,::1/128,172.16.0.0/12`). `openclaw-sandbox.sh` may update the CIDR allowlist for the local machine; do not broaden it casually. |

@@ -8,9 +8,8 @@ This release adds the Pluggable Credential Broker and Console Credential Vault
 (for both REST APIs and MCP servers) on top of the multi-layer GCRA rate
 limiting and DoS protection across the gateway and egress proxy. All four
 images are multi-platform and include BuildKit SBOM and provenance
-attestations. Gateway `1.0.39` is awaiting a keyless Cosign signature from
-the main-branch GitHub Actions workflow; the other listed image digests have
-been signed.
+attestations. Each image digest is signed with keyless Cosign through the
+main-branch GitHub Actions workflow.
 
 ## Main image change
 
@@ -102,7 +101,7 @@ configuration before treating the remaining findings as closed.
 
 The table below records the multi-platform OCI index digests for the versioned
 main images. Compose pins these immutable digests. Gateway `latest` points to
-`1.0.39`, which has not yet been signed.
+the signed `1.0.39` digest.
 
 | Service | Version | OCI index digest |
 |---|---|---|
@@ -112,7 +111,7 @@ main images. Compose pins these immutable digests. Gateway `latest` points to
 | Web | `1.0.64` | `sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935` |
 
 BuildKit attaches SPDX SBOM and SLSA provenance attestations to each image
-index. When signed, Cosign authenticates the complete OCI index digest,
+index. Cosign authenticates the complete OCI index digest,
 including its attestation descriptors. The main workflow uses this identity:
 
 ```text
@@ -126,7 +125,7 @@ https://token.actions.githubusercontent.com
 ```
 
 To verify the current digests, run `./verify-images.sh` from the repository
-root. The gateway check fails until `1.0.39` is signed. See
+root. See
 [Container Image Security](docs/Container-Image-Security.md) for the full
 digest and SBOM verification steps.
 

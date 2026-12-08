@@ -5,10 +5,8 @@ was approved by its publisher before running it.
 
 **Current gateway status:** Compose and `latest` select gateway `1.0.39`
 (`sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3`).
-That digest is awaiting a signature. The signed gateway `1.0.38` below is the
-previous release, not the current default. Do not treat its signature as
-covering `1.0.39`. Run the updated main signing workflow before relying on
-publisher verification of the new gateway.
+That digest is signed by the main-release workflow and independently verified
+with Cosign.
 
 ## What verification establishes
 
@@ -43,15 +41,15 @@ platform you deploy. For example:
   OCI digest. For image overrides, verify the digest against the release
   record; do not rely on a tag-only reference.
 
-The signed digests listed below cover the specified Docker Hub images, not
-the current gateway `1.0.39`. The platform-specific AWS (`_l`), Azure
+The signed digests listed below cover the specified Docker Hub main-release
+and Compose support images. The platform-specific AWS (`_l`), Azure
 (`_azure`), and GCP (`_g`) releases use separate signer identities and
 digests; do not use the main-release identity to verify them.
 
 For a public Docker Hub tag, inspect the registry manifest with Docker Buildx:
 
 ```bash
-docker buildx imagetools inspect docker.io/stevef1uk/agent-gateway-gateway:1.0.38
+docker buildx imagetools inspect docker.io/stevef1uk/agent-gateway-gateway:1.0.39
 ```
 
 Use the digest only when it matches the publisher's trusted release record.
@@ -71,7 +69,7 @@ OIDC_ISSUER='https://token.actions.githubusercontent.com'
 cosign verify \
   --certificate-identity "$SIGNER_ID" \
   --certificate-oidc-issuer "$OIDC_ISSUER" \
-  'docker.io/stevef1uk/agent-gateway-gateway@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0'
+  'docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3'
 ```
 
 If the publisher instead distributes a public key and its fingerprint through
@@ -85,20 +83,19 @@ Do not guess the signer identity or trust an identity copied from the
 registry. A verification failure means stop: check the digest and trusted
 signing information before running the image.
 
-### Previously verified main-release images
+### Currently verified main-release images
 
 The images below were built and published on 2026-12-08, then signed by the
 GitHub Actions workflow identity above. Each signature was independently
 verified with Cosign. These are multi-platform OCI image-index digests
 (`linux/amd64`, `linux/arm64`) with BuildKit SBOM and provenance attestations.
-The gateway `latest` alias now points to `1.0.39`, not the signed `1.0.38`
-digest in this table.
+The gateway `latest` alias points to the `1.0.39` digest in this table.
 
 | Image | Version tag | Verified image digest |
 |---|---|---|
 | Authz | `1.0.17` | `docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | Token service | `1.0.11` | `docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
-| Gateway | `1.0.38` | `docker.io/stevef1uk/agent-gateway-gateway@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0` |
+| Gateway | `1.0.39` | `docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3` |
 | Web | `1.0.64` | `docker.io/stevef1uk/agent-gateway-web@sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935` |
 
 To verify the current Compose defaults from the runtime repository root, run:
@@ -108,8 +105,7 @@ To verify the current Compose defaults from the runtime repository root, run:
 ```
 
 The script checks every image and reports failures without stopping at the
-first one. It will report failure for gateway `1.0.39` until that digest is
-signed. Run it from an existing terminal so the output remains visible.
+first one. Run it from an existing terminal so the output remains visible.
 
 The signatures authenticate approval of these digests by the specified
 workflow identity. They do not prove a source commit or observed build process.
@@ -156,7 +152,7 @@ and will report no matching attestations. Inspect the index descriptors with:
 
 ```bash
 docker buildx imagetools inspect \
-  docker.io/stevef1uk/agent-gateway-gateway@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0
+  docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3
 ```
 
 Look for `unknown/unknown` attestation manifests and the
@@ -182,9 +178,9 @@ regenerate the application keys to enable Cosign verification.
 
 ## Local Compose demo images
 
-The demo Compose defaults select the current digest-pinned main images;
-gateway `1.0.39` is awaiting a signature. Compose does not build these images
-automatically. For the exact local image IDs used in the STRIX run, follow the
+The demo Compose defaults select the current signed, digest-pinned main
+images; Compose does not build these images automatically. For the exact
+local image IDs used in the STRIX run, follow the
 [step-by-step local Google IdP procedure](Deployment-Guide.md#local-google-idp-test).
 That procedure sets all four image overrides. Do not treat the currently
 published signed digests as STRIX-tested: STRIX tested the local images only.

@@ -182,25 +182,26 @@ to another machine. Select this option only if the `docker image inspect`
 command above succeeds on the machine running Compose. Otherwise choose
 option B and set the signed image overrides below.
 
-**B. Run the previously signed main release instead.** The current Compose
-default gateway `1.0.39` is awaiting a signature. To verify the previously
-signed gateway `1.0.38`, use the Cosign command in the
-[image verification guide](Container-Image-Security.md). `./verify-images.sh`
-checks the current Compose defaults and fails until `1.0.39` is signed.
+**B. Run the current published, signed main release instead.** Verify its
+signatures from the runtime repository root:
+
+```bash
+./verify-images.sh
+```
 
 Then put these current immutable references in `demo/.env`:
 
 ```dotenv
 AUTHZ_IMAGE=docker.io/stevef1uk/agent-gateway-authz:1.0.17@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250
 TOKENSVC_IMAGE=docker.io/stevef1uk/agent-gateway-tokensvc:1.0.11@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876
-GATEWAY_IMAGE=docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0
+GATEWAY_IMAGE=docker.io/stevef1uk/agent-gateway-gateway:1.0.39@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3
 WEB_IMAGE=docker.io/stevef1uk/agent-gateway-web:1.0.64@sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935
 ```
 
 These public image digests are built for the runtime demo's matching demo
 decryption key and licence. Keep `demo/keys/` as supplied for that demo; do
-not substitute local-activation or hosted-tenant keys. The `1.0.38` gateway
-image is signed but was not the image set STRIX tested.
+not substitute local-activation or hosted-tenant keys. These signed images
+were not the image set STRIX tested.
 
 #### 2. Start an HTTPS endpoint for local Dex
 

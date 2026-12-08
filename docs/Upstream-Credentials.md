@@ -63,11 +63,9 @@ If a static route in `CREDENTIALS_*_PATH` matches a request path, it takes prece
 
 ### External providers over a Unix socket
 
-The `external` adapter is available in the default Compose gateway image
-`1.0.39`. This image is not yet covered by the current main-release
-signatures. With a gateway build that
-includes the adapter, an independently deployed provider can be selected
-without rebuilding the gateway.
+The `external` adapter is available in the signed default Compose gateway
+image `1.0.39`. With a gateway build that includes the adapter, an
+independently deployed provider can be selected without rebuilding the gateway.
 
 ```json
 {

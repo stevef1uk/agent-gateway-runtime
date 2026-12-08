@@ -90,7 +90,7 @@ One of the project's demonstrations explores this under **prompt injection**. Th
 
 ## Try it yourself
 
-The repository includes a local demonstration stack. Requirements are Docker Engine 24+ or Podman 4.7+, Compose, and `curl` (`jq` is optional). The walkthrough uses digest-pinned main images; gateway `1.0.39` is awaiting a publisher signature. See the [image verification guide](docs/Container-Image-Security.md).
+The repository includes a local demonstration stack. Requirements are Docker Engine 24+ or Podman 4.7+, Compose, and `curl` (`jq` is optional). The walkthrough uses signed, digest-pinned main images; see the [image verification guide](docs/Container-Image-Security.md).
 
 `./ensure-secrets.sh` creates the ignored `demo/.env` from `.env.example` if
 it does not exist, generates independent local secrets, and restricts the
