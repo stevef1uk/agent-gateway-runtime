@@ -639,6 +639,9 @@ metadata:
   namespace: ${NS}
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
+    cert-manager.io/private-key-algorithm: ECDSA
+    cert-manager.io/private-key-size: "384"
+    cert-manager.io/private-key-rotation-policy: Always
 spec:
   ingressClassName: traefik
   tls:
