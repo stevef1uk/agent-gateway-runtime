@@ -280,19 +280,31 @@ For example, to use API Ninjas, add or update this line in `demo/.env`
 CATALOG_DEMO_UPSTREAM_URL=https://api.api-ninjas.com
 ```
 
-From `demo/`, recreate both the Console and the dedicated gateway with the
-same value:
+From `demo/`, start the local demo with the same value for both the Console
+and the dedicated gateway:
 
 ```bash
+DEX_ISSUER_URL=http://dex:5556/dex \
+OIDC_CONNECTOR_ID= \
 CATALOG_DEMO_UPSTREAM_URL=https://api.api-ninjas.com \
-  docker compose up -d web gateway-api-catalog-demo
+WEB_ADMIN_EMAILS=alice@example.com \
+docker compose up -d
 ```
 
+These sign-in settings are for the insecure local demo, not hardened or
+external-identity-provider deployments.
 Sign in again if needed. In the Wizard use the slug `catalog-demo` and the
 matching upstream base URL `https://api.api-ninjas.com`; setting the URL in the
 Wizard alone does not change the Compose gateway. To restore JSONPlaceholder,
-remove the override from `demo/.env`, unset it in your shell, and run
-`docker compose up -d web gateway-api-catalog-demo` again.
+remove the override from `demo/.env`, then run:
+
+```bash
+DEX_ISSUER_URL=http://dex:5556/dex \
+OIDC_CONNECTOR_ID= \
+CATALOG_DEMO_UPSTREAM_URL= \
+WEB_ADMIN_EMAILS=alice@example.com \
+docker compose up -d
+```
 
 ### Optional: add and verify an upstream credential
 
