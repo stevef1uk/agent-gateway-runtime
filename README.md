@@ -165,23 +165,51 @@ Choose a starting point:
 
 ## Go deeper
 
-- **[Common AI agent concerns](docs/Agent-Concerns.md)** — practical security and governance questions, and how Agent Gateway addresses them.
-- **[Repository guide](docs/Repository-Guide.md)** — a directory of documentation, demo scripts and integration resources.
+Explore the documentation by topic, or use the [repository guide](docs/Repository-Guide.md) for a directory of scripts and resources.
 
-This README is the introduction. The technical detail lives in the supporting documentation:
+### Architecture, security and policy
 
-- **[Architecture](docs/Architecture.md)** — components, request flow, pluggable credential broker, enforcement and supporting services.
-- **[HTTP API reference](docs/API.md)** — complete endpoint reference across AuthZ, TokenSvc, Gateway PEP, Upstream Credentials, and Web Console with copy-paste `curl` examples.
-- **[Admin Console UI walkthrough](docs/UI-Walkthrough.md)** — how to use every panel in the Web Console (delegations, approvals, upstream credentials, wizard, endpoint tester, audit explorer, backups).
-- **[Security model](docs/Security-Model.md)** — security properties, trust boundaries, multi-layer rate limiting / DoS protection, and threat considerations.
-- **[Upstream credentials](docs/Upstream-Credentials.md)** — Console-managed API/MCP credentials, pluggable credential providers, and AES-256-GCM at-rest encryption.
-- **[Agent identity](docs/Agent-Identity.md)** — agent identity and delegated authority.
-- **[DPoP and RAR](docs/DPoP-and-RAR.md)** — sender-constrained tokens and fine-grained permission downscoping.
+- **[Architecture](docs/Architecture.md)** — components, request flow and enforcement.
+- **[Security model](docs/Security-Model.md)** — trust boundaries, rate limiting and threat considerations.
+- **[Common AI agent concerns](docs/Agent-Concerns.md)** — security and governance questions.
+- **[Why Agent Gateway?](docs/Why-Agent-Gateway.md)** — how it complements other infrastructure controls.
+- **[Agent identity](docs/Agent-Identity.md)** and **[authentication basics](docs/Agent-Auth-Basics.md)** — identifying agents and obtaining tokens.
+- **[DPoP and RAR](docs/DPoP-and-RAR.md)** — sender-constrained tokens and fine-grained permissions.
 - **[Policy and OPA](docs/Policy-and-OPA.md)** — policy-as-code and policy engine details.
-- **[Why Agent Gateway?](docs/Why-Agent-Gateway.md)** — how it complements API gateways, service meshes and policy engines.
-- **[Deployment guide](docs/Deployment-Guide.md)** — deployment, rate-limit tuning, and operational configuration.
-- **[Benchmarking](docs/Benchmarking.md)** — throughput/latency harness and how to disable rate limits during benchmarks.
-- **[Observability](docs/Observability.md)** — logs, audit and tracing.
+- **[Upstream credentials](docs/Upstream-Credentials.md)** — credential broker, providers and encryption at rest.
+- **[Container image security](docs/Container-Image-Security.md)** — verify image signatures and digests.
+
+### Reference and operations
+
+- **[HTTP API reference](docs/API.md)** — AuthZ, TokenSvc, Gateway, credential and Web Console endpoints with `curl` examples.
+- **[Admin Console walkthrough](docs/UI-Walkthrough.md)** — delegations, approvals, credentials, onboarding, audit and backups.
+- **[Deployment guide](docs/Deployment-Guide.md)** — deployment and operational configuration.
+- **[K3s guide](k3s/README.md)** — Kubernetes deployment examples.
+- **[Approval notifications](docs/Notifications.md)** — reaching people when decisions are needed.
+- **[Observability](docs/Observability.md)** and **[Jaeger tracing](docs/Observability_With_Jaegar.md)** — logs, audit, metrics and traces.
+- **[Benchmarking](docs/Benchmarking.md)** — measuring gateway performance and rate-limit configuration.
+
+### Integrations
+
+- **[Integration patterns](docs/Integration-Patterns.md)** — bring existing agents and systems under the gateway.
+- **[Protect an API](docs/Protecting-Your-API.md)** and **[protect an MCP server](docs/Protecting-Your-MCP.md)** — hands-on integration guides.
+- **[Go proxy integration](docs/Go-Proxy-Integration.md)** — protect an existing API consumer's outbound requests.
+- **[Claude integration](docs/Claude-Integration.md)** — connect Claude to protected MCP tools.
+- **[Local agents](docs/Local-Agents.md)** — OpenClaw, Hermes and other personal agent runtimes.
+- **[OpenClaw and OpenShell](docs/OpenClaw-OpenShell.md)** — run an agent inside an OpenShell sandbox.
+- **[FreeRide setup](docs/FreeRide-Setup.md)** — configure AI providers for the Console assistant.
+
+### Demos and tutorials
+
+- **[Demos](docs/Demos.md)** — the complete demonstration catalogue and runbook.
+- **[Public API curl tutorial](docs/Public-API-Curl-Tutorial.md)** — protect a weather API.
+- **[Claude CRM tutorial](docs/Claude-CRM-Tutorial.md)** — use the CRM demo from Claude.
+- **[Gmail approval tutorial](docs/Gmail-Approval-Tutorial.md)** and **[demo design](docs/Gmail-Approval-Demo-Design.md)** — human-approved email sending.
+
+### Licensing
+
+- **[Security and licensing](docs/Security-and-Licensing.md)** — image encryption, keys and licences.
+- **[Commercial licence](docs/Commercial-Licence.md)** and **[pricing](docs/Pricing.md)** — terms and pricing.
 
 ## Project status and feedback
 

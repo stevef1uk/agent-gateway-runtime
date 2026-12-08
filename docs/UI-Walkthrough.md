@@ -16,6 +16,9 @@ The Admin Console is a unified control plane for security teams, platform admini
 7. [🔑 Upstream Credentials (Write-Only Vault)](#7--upstream-credentials-write-only-vault)
 8. [✨ AI Configuration Assistant (FreeRide)](#8--ai-configuration-assistant-freeride)
 9. [5-Step Onboarding Wizard](#9-5-step-onboarding-wizard)
+   - [Try the wizard: protect a sample REST API](#try-the-wizard-protect-a-sample-rest-api)
+   - [Optional: add and verify an upstream credential](#optional-add-and-verify-an-upstream-credential)
+   - [Try the existing MCP server](#try-the-existing-mcp-server)
 10. [🔑 Live Endpoint Tester & Token Playground](#10--live-endpoint-tester--token-playground)
 11. [Tenant Audit Trail & Decision Explorer](#11-tenant-audit-trail--decision-explorer)
 12. [Approval Notification Channels (Telegram)](#12-approval-notification-channels-telegram)
@@ -202,11 +205,131 @@ Click **+ Protect API or MCP Server (Wizard)** to configure an upstream manually
 
 | Step | Title | Purpose |
 | :--- | :--- | :--- |
-| **1** | **Upstream Service & Optional Credential** | Choose Service Kind (`MCP Server` or `REST API`), Connection Mode (`Direct URL` or `Container Image`), name slug, endpoint URL, and optionally attach a write-only **Upstream Credential** (API Key, Bearer, Basic, or Custom header). Presets auto-detect host and port. |
-| **2** | **Tool Discovery** | Automatically probes the upstream (`tools/list` for MCP, OpenAPI for REST). Highlights **Destructive Actions** (delete, remove, drop, detailed) automatically. |
-| **3** | **Access & Guardrails** | Select which tools are **Freely Permitted** vs **Require Human Approval**. Set parameter spend limits and delegation validity. |
-| **4** | **Provision & Deploy** | Deploys the upstream. In Kubernetes, automatically creates the dedicated PEP deployment, ClusterIP service, and Ingress route. In Docker/Local, updates routing and policy. |
-| **5** | **Test & Verify** | Generates verified cURL scripts across 4 tabs: Tool Discovery, Delegation Creation, Token Minting, and Governed Execution. |
+| **1** | **Target & Connection** | Choose the service kind, slug, hosting mode, URL and optional upstream credential. |
+| **2** | **Tools / Endpoints** | Discover or add MCP tools, or choose REST resource patterns and permitted actions. |
+| **3** | **Agent Delegation** | Set the agent ID, lifetime and delegated resource scope. |
+| **4** | **Approvals & Caps** | Choose actions requiring approval and optional per-call limits. |
+| **5** | **Review, Provision & Test** | Review the settings, provision the service and create the delegation, or create a delegation for an existing service. |
+
+### Try the wizard: protect a sample REST API
+
+This example uses the local Compose demo and JSONPlaceholder's public test API.
+It creates an actual delegation and a Console catalog entry. Use a disposable
+demo, not a production deployment, and ensure the `catalog-demo` entry and
+the chosen agent ID are not already in use; provisioning can update an existing
+entry. The sample needs internet access and **no upstream credential**.
+
+1. Start the [local demo](../README.md#try-it-yourself), open
+   `http://localhost:8083`, and sign in as the configured operator. The default
+   loopback-only demo uses `alice@example.com` / `password`; never use this
+   shared account outside the demo.
+2. In **Protected APIs & MCP Servers**, click **+ Protect API or MCP Server
+   (Wizard)**. In **Target & Connection**, choose **REST / HTTP API**, set
+   **Service Slug / Name** to `catalog-demo`, select **Remote Upstream URL**
+   and enter `https://jsonplaceholder.typicode.com` as the **Upstream Base
+   URL**. Leave **Upstream Auth Type** as **None**.
+3. In **Tools / Endpoints**, set **Permitted Resource Path Patterns** to
+   `/api-catalog-demo/posts/*`. Select **read** only; clear **create**,
+   **update** and **delete**.
+4. In **Agent Delegation**, set **Agent ID** to a unique test name such as
+   `wizard-test-catalog` and choose a short lifetime. Set **Delegated Resource
+   Scope** explicitly to `/api-catalog-demo/posts/*` as well: the default can
+   include the broader `/api-catalog-demo/*` scope. Clear **Revoke previous
+   active delegations** to avoid revoking another delegation.
+5. In **Approvals & Caps**, leave approval actions unchecked and the cap at
+   zero for this read-only test. In **Review, Provision & Test**, confirm the
+   resource scope and `read` action, then click **Provision Protected Service
+   & Create Delegation**. The success panel shows a one-time agent secret and
+   supplies the access token to the Endpoint Tester. Treat both as secrets.
+6. Open **Test Endpoint Live** or the Endpoint Tester. Select `catalog-demo`,
+   set method **GET** and path `/api-catalog-demo/posts/1`, and clear any
+   query parameters. Click **Send Request**. Expect HTTP 200 and a JSON post
+   with `id: 1`.
+7. With the **same token**, change only the path to
+   `/api-catalog-demo/users/1` and send again. It is outside `/posts/*` and
+   should return HTTP 403. Then restore `/api-catalog-demo/posts/1`, click
+   **Clear Token**, and send again: expect HTTP 401. Inspect the matching
+   allow and deny entries in **Audit Trail & Decision Log**.
+
+Do not use **Mint Fresh Bearer Token Now** for the scope test: it creates a
+new, potentially broader delegation and can revoke existing delegations for the
+resource. Generated cURL commands can contain live tokens and agent secrets;
+do not share them. After testing, revoke the test delegation. Delete the
+catalog entry only if you created it for this test: deletion can also remove
+stored credentials for that resource.
+
+> **Compose routing:** `catalog-demo` is one of the preconfigured API
+> gateways, and the slug and URL must match its configured upstream. If
+> `CATALOG_DEMO_UPSTREAM_URL` was changed, enter that configured URL instead.
+> Local Compose does not provision arbitrary API gateways; see the
+> [README](../README.md#try-it-yourself) for the other preconfigured examples.
+
+### Optional: add and verify an upstream credential
+
+The public JSONPlaceholder example does not need a credential. **Do not send
+real or test secrets to that public service.** For an API or MCP server you
+control, configure a separate test upstream and use a dummy or revocable test
+credential. In local Compose, the upstream URL must match the configured
+gateway for that slug; changing the Console entry alone does not reconfigure
+the gateway. Before storing a real credential, configure at-rest encryption
+as described in [Upstream Credentials](Upstream-Credentials.md).
+
+1. In wizard **Target & Connection**, select the required **Upstream Auth
+   Type**, enter the header/prefix if applicable, set **Agent Scope** to `*`
+   or the exact agent ID, and enter the **Secret Value**. Complete provisioning
+   to save it. Alternatively, use **+ Add key** or **Actions → Credentials**
+   on the existing service, enter the same details and click **Save Credential**.
+   The secret is write-only; use a non-secret audit reference if desired.
+2. Send an allowed test request using the delegation token. In **Audit Trail &
+   Decision Log**, inspect the event for the test agent and resource. When the
+   Console store supplies a credential, look for `credential_provider` =
+   `console-store` and `credential_outcome` = `acquired`, plus
+   `credential_ref`. A static provider route takes precedence over the Console
+   store. An acquired credential indicates the gateway acquired it, not that
+   the upstream accepted it.
+3. To verify receipt, use an upstream **you control** that validates the
+   dummy credential and reports only success or failure, without logging or
+   echoing it. Compare an allowed request with the correct credential to one
+   with the test credential removed or deliberately invalid. Remove or rotate
+   the test credential afterwards.
+
+Browser Developer Tools can show the browser-to-gateway request and response,
+but **not** the separate server-to-server request or its injected header.
+Do not copy or share Network traces, cURL commands, tokens or credential
+values. See [Upstream Credentials](Upstream-Credentials.md) for details.
+
+### Try the existing MCP server
+
+The disposable local demo includes a CRM MCP server behind the existing
+`/mcp` gateway. This example creates only a delegation; it does not deploy or
+modify the server.
+
+1. Sign in as above and open **+ Protect API or MCP Server (Wizard)**. Choose
+   **MCP Server**, set **Service Slug / Name** to `default` (the preview
+   should show `/mcp`), and set the upstream URL to `http://mcpsrv:8091`.
+   Leave the optional upstream credential as **None**.
+2. In **Tools / Endpoints**, select only `list_customers`; clear any other
+   selected tools. If it is not listed, enter `list_customers` and click
+   **+ Add Tool**. The wizard also includes `initialize` and `list` for MCP
+   discovery.
+3. In **Agent Delegation**, choose a unique agent ID such as
+   `wizard-test-mcp`, a short lifetime and resource scope `/mcp`. Clear
+   **Revoke previous active delegations**. Leave approval choices and the
+   cap unset for this read-only test.
+4. Review the scope and actions, then select **Create / Refresh Delegation
+   Only (skip k8s deploy)**, not **Provision Protected Service**. Open the
+   Endpoint Tester with the resulting token and select `/mcp`.
+5. Choose **MCP tools/list** and send the POST request: expect HTTP 200 and a
+   tool list. Then choose **MCP list_customers** and send: expect HTTP 200
+   with the demo customer records. Check the `list` and `list_customers`
+   entries in the audit trail, then revoke the test delegation.
+
+For further MCP examples, see [Protecting an MCP server](Protecting-Your-MCP.md)
+and [Demo 9](Demos.md#demo-9--mcp-under-the-gateway-demo_mcp-demosh-openclaw-edition).
+As with REST, an upstream credential can be added from the service's
+**Credentials** action when required. An arbitrary new MCP slug needs a
+corresponding gateway deployment; registering a catalog entry alone does not
+create one in local Compose.
 
 ---
 
