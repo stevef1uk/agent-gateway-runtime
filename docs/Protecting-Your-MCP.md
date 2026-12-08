@@ -77,6 +77,13 @@ that is why the demo stack runs `gateway` (→ demoapi) and `gateway-mcp`
 route: an MCP server reachable without the gateway is an ungoverned server,
 whatever the gateway says (Demo 9 Part A is exactly that sight).
 
+**If your MCP server requires its own API key or Bearer token:** store that
+upstream credential in the Console (**Protected APIs & MCP Servers →
+🔑 Credentials** or Onboarding Wizard Step 1) rather than handing it to the
+agent. The gateway injects it strictly after delegation authorization and any
+human approval, and strips echoed auth headers from responses. See
+[Upstream-Credentials.md](Upstream-Credentials.md).
+
 ## Step 2 — the delegation: the human's grant
 
 After signing in at the console (SSO/OIDC), create the delegation for the

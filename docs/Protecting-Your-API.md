@@ -64,6 +64,12 @@ The decision maps to HTTP like this:
 > A request is allowed only if it matches the *user→agent delegation* **and**
 > the engine agrees. You grant authority when you create a delegation; the
 > engine only ever *narrows* it.
+>
+> **Need to authenticate to your upstream API without giving the agent the API key?**
+> Store the upstream API key, Bearer token, or Basic credential in the Console
+> (**Protected APIs & MCP Servers → 🔑 Credentials** or Onboarding Wizard Step 1),
+> or attach a pluggable credential provider. The gateway injects it strictly after
+> authorization and human approval. See [Upstream-Credentials.md](Upstream-Credentials.md).
 
 ---
 

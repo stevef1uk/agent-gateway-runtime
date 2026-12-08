@@ -1,0 +1,102 @@
+# Upstream Credentials & Pluggable Credential Broker
+
+Agent Gateway lets AI agents call protected REST APIs and MCP servers **without ever receiving, storing, or managing upstream API keys, OAuth tokens, or Basic credentials**.
+
+> **Core design principle:** The gateway owns the credential lifecycle; the agent owns only its delegated authority.
+
+---
+
+## 1. How It Works
+
+Every request follows the same enforcement order:
+
+1. **Authenticate & Rate Limit**: The gateway verifies the agent's delegation-scoped JWT / DPoP / SPIFFE identity, checks Redis `jti` revocation, and applies multi-layer GCRA rate limits.
+2. **Authorize (`authz /v1/check`)**: AuthZ evaluates the delegation's scope, expiry, revocation, and policy rules (`ALLOW`, `REQUIRE-APPROVAL`, `DENY`).
+3. **Human Approval (when required)**: Held actions return `HTTP 202` **before** any upstream credential is acquired. Retrying after a human approves re-checks AuthZ and consumes the single-use approval.
+4. **Resolve & Acquire Credential**: Strictly *after* authorization and approval succeed, the gateway resolves the credential for the canonical governed path:
+   - First checking any static pluggable provider routes configured via `CREDENTIALS_*_PATH` (`mock`, or future AWS/Vault/Azure/GCP providers).
+   - Otherwise checking the **Console-managed credential store** (`console-store`) for the governed path (e.g., `/mcp`, `/mcp-emotion`, `/api-refunds`), preferring an exact `agent_id` override over the wildcard `*` entry.
+5. **Strip & Inject**: Agent-supplied authentication headers (`Authorization`, `Proxy-Authorization`, `X-API-Key`, `DPoP`, and the target header) and spoofed identity headers are stripped. The gateway injects the upstream credential using the trusted `InjectionConfig`.
+6. **Forward, Scrub & Audit**: The request is forwarded upstream, echoed authentication headers are stripped from the upstream response, secret bytes are zeroed in memory, and the audit event records only `credential_provider`, `credential_ref`, and `credential_outcome` — **never** secret material.
+
+---
+
+## 2. Managing Upstream Credentials in the Web Console
+
+Operators (signed-in users allowlisted in `WEB_ADMIN_EMAILS`) can store, rotate, and delete credentials for **both REST APIs and MCP servers** directly from the Web Console with **no pod restarts required**.
+
+### Option A — From the Protected APIs & MCP Servers Table
+
+1. Open the **Protected APIs & MCP Servers** section in the Console (`http://localhost:8083` or your tenant Console URL).
+2. On any row (including default `/mcp`, `/mcp-*`, and `/api-*`), click the pill in the **Credential** column (`+ Add key` or `🔑 API Key` / `🔑 Bearer`) or choose **Actions ▾ → 🔑 Credentials**.
+3. In the **Upstream Credentials** panel:
+   - **Auth Type**: Choose `API Key Header` (defaults to `X-API-Key`), `Bearer Token` (defaults to `Authorization: Bearer `), `HTTP Basic Auth` (defaults to `Authorization: Basic `), or `Custom Header`.
+   - **Header Name & Value Prefix**: Pre-filled from Auth Type and editable (reserved gateway/hop-by-hop headers like `Host`, `X-Auth-User`, `X-Admin-Token` are rejected).
+   - **Agent Scope**: Leave as `*` to apply to all authorized agents calling this upstream, or enter a specific `agent_id` (e.g., `billing-bot`) to give that agent its own upstream credential.
+   - **Audit Reference (optional)**: Human-readable label recorded in audit logs (auto-generated as `console:<resource>:<agent_id>` if omitted).
+   - **Expires At (optional)**: Optional timestamp after which the gateway fails closed (`HTTP 502`) until the credential is rotated.
+   - **Secret Value**: Write-only password field. Secrets are **never** shown again after saving.
+4. Click **Save Credential**. The credential takes effect immediately across all gateway PEPs sharing the tenant Postgres database.
+5. To **rotate** a credential, click **Rotate / Edit** on an existing row, paste the new secret, and save. To update only headers, reference, or expiry without changing the stored secret, leave **Secret Value** blank and save.
+6. To **remove** a credential, click **Remove**. Injection stops immediately. Deleting a managed upstream from the Console also cleans up its stored credentials automatically.
+
+### Option B — During Onboarding Wizard (Step 1)
+
+When adding a new REST API or MCP server via **+ Protect API or MCP Server (Wizard)**, expand **Upstream Credential (Optional · Write-Only)** in Step 1, select an **Upstream Auth Type**, enter the header/scope/secret, and complete the wizard. The credential is stored automatically right after the upstream is provisioned.
+
+---
+
+## 3. Pluggable Credential Providers (File-Based / External Brokers)
+
+For environments that fetch credentials from external secret managers or local demonstration configs, the gateway also supports pluggable `CredentialProvider` plugins configured via JSON files:
+
+| Environment Variable | Default | Description |
+|---|---|---|
+| `CREDENTIALS_CONFIG_PATH` | *(empty)* | Combined JSON file containing `credential_providers` and `credential_routing` |
+| `CREDENTIALS_PROVIDERS_PATH` | *(empty)* | JSON file containing `credential_providers` |
+| `CREDENTIALS_ROUTES_PATH` | *(empty)* | JSON file containing `credential_routing` |
+| `CREDENTIALS_ENVIRONMENT` | `local` | Environment label passed in `CredentialRequest.Environment` |
+| `CREDENTIALS_ALLOW_PRIVATE_UPSTREAMS` | `false` | Allows loopback/private/RFC1918 route upstreams (for local Docker/dev demos only) |
+| `CREDENTIALS_ENCRYPTION_KEY` | *(empty)* | Optional 32-byte key (64-char hex or base64) enabling **AES-256-GCM** encryption at rest (`enc:v1:`) for Console-stored secrets in Postgres |
+
+If a static route in `CREDENTIALS_*_PATH` matches a request path, it takes precedence over the Console credential store. If neither matches, the request is forwarded without injecting an upstream credential (existing unauthenticated upstreams continue to work unchanged).
+
+---
+
+## 4. Operator & Admin API Reference
+
+Console endpoints require a verified operator session (`WEB_ADMIN_EMAILS`). Gateway admin endpoints require `X-Admin-Token: $GATEWAY_ADMIN_TOKEN`. All responses carry `Cache-Control: no-store` and **never include `secret_value`**.
+
+| Console Endpoint (`web`) | Gateway Admin Endpoint (`gateway`) | Purpose |
+|---|---|---|
+| `GET /api/credentials` | `GET /v1/credentials/` | List stored credential metadata (`has_secret: true`; optional `?resource=/mcp-emotion`) |
+| `POST /api/credentials` | `POST /v1/credentials/` | Store or rotate an upstream credential (write-only) |
+| `DELETE /api/credentials/{id}` | `DELETE /v1/credentials/{id}` | Remove a stored credential by ID |
+| `DELETE /api/credentials?resource=...` | `DELETE /v1/credentials/?resource=...` | Remove all stored credentials for a resource |
+| *(gateway admin only)* | `GET /v1/credentials/health` | Health status for static providers and `console-store` |
+
+Example: store an API key for `/api-refunds` via the gateway admin API:
+
+```bash
+curl -s -X POST "http://127.0.0.1:8080/v1/credentials/" \
+  -H "X-Admin-Token: $GATEWAY_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resource": "/api-refunds",
+    "agent_id": "*",
+    "upstream_name": "refunds",
+    "kind": "api",
+    "injection": {"type": "api_key", "header": "X-API-Key"},
+    "secret_value": "your-upstream-api-key"
+  }'
+```
+
+---
+
+## 5. Security Controls
+
+- **Write-only secrets**: Raw secret material is never returned by `GET` or `POST` APIs, never logged, and never recorded in audit events.
+- **At-rest encryption**: Set `CREDENTIALS_ENCRYPTION_KEY` (32-byte hex or base64) on both `gateway` and `web` to seal secrets in Postgres `upstream_credentials` with AES-256-GCM (`enc:v1:`). Missing or invalid keys fail closed.
+- **Trusted path binding**: Credential lookup uses only the canonical request path and server-configured `UPSTREAM_PATH_PREFIX`, never client-supplied `X-Agent-Resource` headers — preventing cross-upstream credential confusion.
+- **Header & response hygiene**: Inbound agent credentials are stripped before injection, reserved headers are blocked, upstream-echoed auth headers are stripped from responses, and secret bytes are zeroed after forwarding.
+- **Fail-closed**: Denied/revoked/held requests never acquire credentials; expired credentials or unavailable stores abort forwarding (`502`/`503`) without calling the upstream.

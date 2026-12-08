@@ -153,6 +153,7 @@ Choose a starting point:
 
 - [Protect an API](docs/Protecting-Your-API.md)
 - [Protect an MCP server](docs/Protecting-Your-MCP.md)
+- [Upstream credentials & pluggable credential broker](docs/Upstream-Credentials.md)
 - [Agent authentication basics](docs/Agent-Auth-Basics.md)
 - [Integration patterns](docs/Integration-Patterns.md)
 - [Public API curl tutorial](docs/Public-API-Curl-Tutorial.md)
@@ -166,6 +167,7 @@ This README is the introduction. The technical detail lives in the supporting do
 
 - **[Architecture](docs/Architecture.md)** — components, request flow, enforcement and supporting services.
 - **[Security model](docs/Security-Model.md)** — security properties, trust boundaries, multi-layer rate limiting / DoS protection, and threat considerations.
+- **[Upstream credentials](docs/Upstream-Credentials.md)** — Console-managed API/MCP credentials, pluggable credential providers, and AES-256-GCM at-rest encryption.
 - **[Agent identity](docs/Agent-Identity.md)** — agent identity and delegated authority.
 - **[DPoP and RAR](docs/DPoP-and-RAR.md)** — sender-constrained tokens and fine-grained permission downscoping.
 - **[Policy and OPA](docs/Policy-and-OPA.md)** — policy-as-code and policy engine details.
