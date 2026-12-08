@@ -14,14 +14,16 @@ AI agents are moving beyond chat. They can call APIs, use MCP servers, access en
 
 That creates a practical question:
 
-> **How do you give an AI agent enough freedom to be useful without giving it unlimited authority?**
+> **How do you give an AI agent enough freedom to be useful without giving it unlimited authority or your upstream secrets?**
 
-**Agent Gateway is the missing control layer for agent that actually do things.** 
-Scoped authority • Automatic for low risk • Human approval for high stakes • Instant revocation • Full audit trail
+**Agent Gateway is the control layer for agents that actually do things.**
+Scoped authority • Credential brokering • Rate limiting • Human approval • Instant revocation • Full audit trail
 
-Its defining capability is fine-grained delegation: a human scopes an agent's authority by what it can access and do, sets limits and expiry, and decides which actions require approval. The gateway checks each request against that authority, lets permitted work proceed, and holds consequential actions for a human decision.## Fine-grained delegation. Human approval when it matters.
+Its defining capability is fine-grained delegation: a human scopes an agent's authority by what it can access and do, sets limits and expiry, and decides which actions require approval. The gateway checks each request against that authority, lets permitted work proceed, and holds consequential actions for a human decision.
 
-**The agent gets scoped authority to work autonomously. People retain control over consequential actions.**
+For configured upstreams, the credential broker supplies authentication without giving the agent the upstream secret. Rate limiting adds protection against excessive request volume.
+
+**The agent gets scoped authority to work autonomously and call authenticated upstreams without holding their secrets. People retain control over consequential actions.**
 
 ## The problem
 
@@ -49,10 +51,10 @@ Decisions are recorded for audit, and a delegation can be revoked so subsequent 
 Beyond delegation and approvals, the gateway also provides built-in runtime protections:
 
 - **Pluggable Credential Broker & Console Credential Vault** — keeps upstream API keys, Bearer tokens, and Basic auth credentials out of AI agents; the gateway acquires and injects credentials strictly *after* authorization and human approval succeed, with write-only management in the Admin Console (for both REST APIs and MCP servers) and optional AES-256-GCM encryption at rest. See [Upstream Credentials](docs/Upstream-Credentials.md), [UI Walkthrough §7](docs/UI-Walkthrough.md#7--upstream-credentials-write-only-vault), and [API Reference §5](docs/API.md#5-upstream-credentials-api-8080--8083).
-- **External credential-provider demo** — compare the mock provider with an OpenBao-backed provider using the same staged gateway image. See the [credential-provider walkthrough](docs/Demos.md#credential-provider-demo--mock-and-openbao).
+- **External credential-provider demo** — compare the mock provider with an OpenBao-backed provider using the same gateway image. See the [credential-provider walkthrough](docs/Demos.md#credential-provider-demo--mock-and-openbao).
 - **Multi-layer rate limiting & DoS protection** — distributed Redis GCRA rate limiting (with automatic in-memory fallback) across per-IP, per-principal, auth/OAuth/signup, and global layers, alongside concurrency shedding, request body caps, and spoof-proof trusted-proxy IP extraction. See [Security Model](docs/Security-Model.md), [Deployment Guide](docs/Deployment-Guide.md), and [Benchmarking](docs/Benchmarking.md).
 
-> **Agent Gateway lets AI agents work autonomously within human-defined boundaries, while keeping people in control of consequential actions.**
+> **Agent Gateway controls what an agent can do and lets it call authenticated upstreams without giving it their secrets.**
 
 ### Why not just use an existing API gateway, service mesh, or OPA sidecar?
 
@@ -73,10 +75,11 @@ A quick way to understand the project is to see it working:
 
 1. **A human defines the authority.** The delegation describes the resources and actions an agent may use, together with applicable limits and expiry.
 2. **The agent gets to work.** Routine, authorised activity can proceed without asking a human to approve every request.
-3. **The gateway checks each request.** It enforces the delegation and applicable policy at the point of access.
+3. **The gateway checks each request.** It enforces rate limits, the delegation and applicable policy at the point of access.
 4. **Consequential actions can be held.** A human reviews the proposed action and approves or denies it before it reaches the protected system.
-5. **Access can be revoked.** Operators can cut off a delegation without waiting for an agent token to expire.
-6. **The activity is auditable.** Decisions and approval outcomes are recorded.
+5. **Upstream credentials stay out of the agent.** After authorization and any required approval, the broker acquires and injects the configured upstream credential; the agent does not need it.
+6. **Access can be revoked.** Operators can cut off a delegation without waiting for an agent token to expire.
+7. **The activity is auditable.** Decisions and approval outcomes are recorded.
 
 The goal is not to put a human in front of every agent action. It is to let routine work remain autonomous while keeping consequential decisions under human control.
 
