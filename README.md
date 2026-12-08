@@ -6,7 +6,7 @@
 
 <p align="center">
   <img src="images/overview_high_level.jpg"
-       alt="Agent Gateway overview — governing AI agent access to tools, APIs and enterprise systems"
+       alt="Agent Gateway overview — governing AI agent access with runtime security, monitoring, credential brokering and rate limiting"
        width="960">
 </p>
 
