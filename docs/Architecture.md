@@ -19,11 +19,11 @@ class participant in the authorization loop.
 | Service | Role | State |
 |---|---|---|
 | `authz` (:8081) | **Decision point.** Owns delegations and the policy engine. Verifies the human's OIDC ID token at delegation creation, binds the delegation to the verified subject, issues agent tokens, answers "is this action allowed?" from the PEP. | delegations (+ decision cache in Redis) |
-| `gateway` (:8080, egress proxy :8088 → NodePort 30088) | **Policy enforcement point (PEP).** Sits in front of the tools. Resolves the caller's principal (JWT bearer or SPIFFE SVID), asks authz for a decision, gates approvals, forwards allowed calls to `UPSTREAM_URL`, writes audit events. Also runs the **egress forward proxy** (`GATEWAY_PROXY_ADDR`): an agent runtime routes *all* its outbound networking through it — destination host becomes the resource, HTTP method/CONNECT the action, same decision pipeline (see "Egress enforcement" below). | approvals store + audit sink |
-| `tokensvc` (:8082) | Mints short-lived, delegation-scoped JWTs. Refuses to mint for expired or revoked delegations; embeds `jti` for instant revocation. | none |
-| `web` (:8083) | Admin console + guided demo. Thin proxy over authz/gateway; never a second source of truth. | none |
-| `postgres` | Durable store: `delegations`, `approvals`, `audit_events` (JSONB-first, indexed on the fields the services query). Schema auto-migrates on startup. | — |
-| `redis` | jti revocation list + decision cache. | — |
+| `gateway` (:8080, egress proxy :8088 → NodePort 30088) | **Policy enforcement point (PEP) & Credential Broker.** Sits in front of REST APIs and MCP servers. Resolves the caller's principal (JWT/DPoP or SPIFFE SVID), enforces multi-layer GCRA rate limits, asks authz for a decision, gates approvals, acquires and injects upstream credentials (via pluggable `CredentialProvider` plugins or the Console-managed `console-store`), forwards allowed calls to `UPSTREAM_URL`, scrubs echoed auth headers from responses, and writes audit events. Also runs the **egress forward proxy** (`GATEWAY_PROXY_ADDR`). | approvals store + credential store + audit sink |
+| `tokensvc` (:8082) | Mints short-lived, delegation-scoped JWTs (with optional DPoP key binding and RFC 9396 RAR downscoping). Refuses to mint for expired or revoked delegations; embeds `jti` for instant revocation. | none |
+| `web` (:8083) | Admin console + guided demo. Thin proxy over authz/gateway (including operator-gated `/api/credentials` management); never a second source of truth. | none |
+| `postgres` | Durable store: `delegations`, `approvals`, `audit_events`, `signups`, and `upstream_credentials` (optionally AES-256-GCM encrypted at rest via `CREDENTIALS_ENCRYPTION_KEY`). Schema auto-migrates on startup. | — |
+| `redis` | `jti` revocation list, distributed GCRA rate-limit counters, DPoP replay cache, and decision cache. | — |
 
 ## The authorization loop
 
@@ -40,7 +40,11 @@ class participant in the authorization loop.
 6  gateway ──► authz /decision  {principal, delegation, action}
 7  Policy: resources ⊆ scope, actions ⊆ scope, transaction limits,
    approval rules → ALLOW | REQUIRE-APPROVAL | DENY
-8a ALLOW      → forward to UPSTREAM_URL, audit allow
+8a ALLOW      → resolve & inject upstream credential (if configured via
+                static provider route or Console store), strip inbound agent
+                auth headers, forward to UPSTREAM_URL, scrub echoed auth
+                headers from response, zero secret bytes, audit allow
+                (recording credential_provider, credential_ref, outcome only)
 8b HOLD (202) → approval created, bound to (delegation, action_hash),
                 NOT executed; the approval is single-use
 8b' notification → gateway pushes an approval.required webhook
@@ -55,6 +59,37 @@ class participant in the authorization loop.
 10 Revoke: delegation revoked_at set → decisions deny instantly (authz) and
    even still-valid JWTs are refused at the gateway (redis jti check)
 ```
+
+## Pluggable Credential Broker & Console Credential Store
+
+Agent Gateway separates **agent authority** (short-lived delegation tokens) from **upstream service credentials** (API keys, Bearer tokens, OAuth credentials, Basic auth). The gateway PEP owns credential acquisition and injection; the agent never sees upstream secrets.
+
+```mermaid
+flowchart LR
+    A["AI Agent"] -->|"Bearer / DPoP JWT"| G["Gateway PEP"]
+    G -->|"1. AuthZ /v1/check"| AZ["AuthZ Service"]
+    AZ -->|"ALLOW"| G
+    G -->|"2. Resolve credential"| CR["Credential Resolver"]
+    CR -->|"Static routes"| REG["Provider Registry (mock / AWS / Vault / ...)"]
+    CR -->|"Console-managed"| CS["Console Store (Postgres upstream_credentials)"]
+    CR -->|"3. Strip agent auth & inject"| G
+    G -->|"4. Authorized request"| UP["Protected REST API / MCP Server"]
+    UP -->|"5. Response (auth headers scrubbed)"| G
+    G -->|"6. Audit metadata only (no secrets)"| AUD["Postgres audit_events"]
+```
+
+Key architectural properties:
+
+- **Strict ordering**: Credential resolution executes inside `Server.forward()` *only after* authentication, rate limiting, RFC 9396 RAR checks, `authz /v1/check`, and single-use human approval succeed. Denied (`403`) or held (`202`) calls never touch any provider or store.
+- **Two complementary sources**:
+  1. **Pluggable `CredentialProvider` registry** (`CREDENTIALS_*_PATH`): File-configured routes for external secret brokers (`mock` for local demos; extensible to AWS IAM Credential Broker, HashiCorp Vault, Azure Key Vault, GCP Secret Manager).
+  2. **Console Credential Store (`console-store`)**: Managed via Console UI (`/api/credentials`) or gateway admin API (`/v1/credentials/`), persisted in Postgres `upstream_credentials` (`0003_credentials.sql`) with optional AES-256-GCM at-rest encryption (`CREDENTIALS_ENCRYPTION_KEY`), shared live across all gateway PEPs with zero restarts.
+- **Trusted path binding**: Lookups use only the canonical request path and server-configured `UPSTREAM_PATH_PREFIX` (never client-supplied `X-Agent-Resource`), matching longest segment prefix with exact `agent_id` override over wildcard `*`.
+- **Write-only & zeroized**: Secret values are never returned by GET/POST APIs, never written to logs or `audit_events`, and are zeroed in memory (`clear`) as soon as forwarding finishes.
+
+See [Upstream-Credentials.md](Upstream-Credentials.md) for setup and [API.md](API.md#5-upstream-credentials-api) for the full API reference.
+
+---
 
 ## Egress enforcement — every outbound call is one decision
 

@@ -165,7 +165,9 @@ Choose a starting point:
 
 This README is the introduction. The technical detail lives in the supporting documentation:
 
-- **[Architecture](docs/Architecture.md)** — components, request flow, enforcement and supporting services.
+- **[Architecture](docs/Architecture.md)** — components, request flow, pluggable credential broker, enforcement and supporting services.
+- **[HTTP API reference](docs/API.md)** — complete endpoint reference across AuthZ, TokenSvc, Gateway PEP, Upstream Credentials, and Web Console with copy-paste `curl` examples.
+- **[Admin Console UI walkthrough](docs/UI-Walkthrough.md)** — how to use every panel in the Web Console (delegations, approvals, upstream credentials, wizard, endpoint tester, audit explorer, backups).
 - **[Security model](docs/Security-Model.md)** — security properties, trust boundaries, multi-layer rate limiting / DoS protection, and threat considerations.
 - **[Upstream credentials](docs/Upstream-Credentials.md)** — Console-managed API/MCP credentials, pluggable credential providers, and AES-256-GCM at-rest encryption.
 - **[Agent identity](docs/Agent-Identity.md)** — agent identity and delegated authority.

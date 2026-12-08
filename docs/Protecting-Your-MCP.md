@@ -138,6 +138,28 @@ URL + `Authorization: Bearer …` header. That already buys you: 401 for the
 credential-less, identity + delegation + audit for the agent, instant
 revocation (Step 6).
 
+## Step 3.5 — authenticate to a protected upstream MCP server (optional)
+
+If your upstream MCP server requires its own API key, Bearer token, or Basic auth header, **do not give that secret to the agent or put it in the agent's MCP config**. Store it in the gateway instead:
+
+1. **In the Web Console**: Open **Protected APIs & MCP Servers**, click **+ Add key** in the **Credential** column (or **Actions ▾ → 🔑 Credentials**) on your MCP row (`/mcp` or `/mcp-<name>`), choose `API Key Header` / `Bearer Token` / `HTTP Basic Auth` / `Custom Header`, set **Agent Scope** (`*` for all authorized agents or a specific `agent_id`), paste the secret, and click **💾 Save Credential**.
+2. **Or via the Gateway Admin API**:
+   ```bash
+   curl -s -X POST "http://127.0.0.1:8080/v1/credentials/" \
+     -H "X-Admin-Token: $GATEWAY_ADMIN_TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "resource": "/mcp-emotion",
+       "agent_id": "*",
+       "upstream_name": "emotion",
+       "kind": "mcp",
+       "injection": {"type": "bearer"},
+       "secret_value": "your-mcp-upstream-token"
+     }'
+   ```
+
+When an authorized MCP call arrives, the gateway strips the agent's delegation JWT, injects your stored upstream credential, strips any echoed auth headers from the MCP server's response, and records only `credential_provider: "console-store"` and `credential_ref` in `audit_events`. Denied (`403`) and held (`202`) tool calls never acquire or send the upstream secret. See [Upstream-Credentials.md](Upstream-Credentials.md) for details.
+
 ## Step 4 — make a dangerous operation human-approved
 
 This is where the gateway earns enforcement beyond bookkeeping. The rule —

@@ -13,11 +13,12 @@ The Admin Console is a unified control plane for security teams, platform admini
 4. [Human-in-the-Loop Approvals](#4-human-in-the-loop-approvals)
 5. [System Data Backup & Disaster Recovery](#5-system-data-backup--disaster-recovery)
 6. [Protected APIs & MCP Servers Catalog](#6-protected-apis--mcp-servers-catalog)
-7. [✨ AI Configuration Assistant (FreeRide)](#7--ai-configuration-assistant-freeride)
-8. [5-Step Onboarding Wizard](#8-5-step-onboarding-wizard)
-9. [🔑 Live Endpoint Tester & Token Playground](#9--live-endpoint-tester--token-playground)
-10. [Tenant Audit Trail & Decision Explorer](#10-tenant-audit-trail--decision-explorer)
-11. [Approval Notification Channels (Telegram)](#11-approval-notification-channels-telegram)
+7. [🔑 Upstream Credentials (Write-Only Vault)](#7--upstream-credentials-write-only-vault)
+8. [✨ AI Configuration Assistant (FreeRide)](#8--ai-configuration-assistant-freeride)
+9. [5-Step Onboarding Wizard](#9-5-step-onboarding-wizard)
+10. [🔑 Live Endpoint Tester & Token Playground](#10--live-endpoint-tester--token-playground)
+11. [Tenant Audit Trail & Decision Explorer](#11-tenant-audit-trail--decision-explorer)
+12. [Approval Notification Channels (Telegram)](#12-approval-notification-channels-telegram)
 
 ---
 
@@ -34,7 +35,7 @@ The console is organized into three primary visual zones:
 |  * Create Delegation Form                         |  * Pending Approvals Queue (Tap-to-Approve)   |
 +---------------------------------------------------+-----------------------------------------------+
 | FULL-WIDTH LOWER REGION:                                                                          |
-|  * Protected APIs & MCP Servers Inventory Table                                                   |
+|  * Protected APIs & MCP Servers Inventory Table (with 🔑 Credential Vault)                         |
 |  * ✨ AI Configuration Assistant (Freeride LLM Router)                                             |
 |  * 5-Step Protection Wizard                                                                       |
 |  * 🔑 Interactive Live Endpoint Tester & Token Playground                                          |
@@ -140,14 +141,39 @@ Located in the lower section, this panel provides an inventory of all protected 
 - **Details per Entry**:
   - **Name & Resource Path**: e.g., `emotion` mapped to `/mcp-emotion`, `geocoding` mapped to `/api-geocoding`.
   - **Mode**: URL proxy (`http://...`) or In-Namespace Kubernetes Container.
+  - **Credential Column**: Displays a clickable pill (`+ Add key` when none is configured, or `🔑 API Key` / `🔑 Bearer` / `🔑 Basic` / `🔑 Custom` when stored) to open the write-only **Upstream Credentials** panel for that API or MCP server.
   - **Policy Guardrails Popover**: Hover or click to see allowed actions, held actions, and financial ceilings enforced for that upstream.
 - **Actions Menu**:
   - **Test**: Opens the Endpoint Tester pre-configured for this upstream.
-  - **Delete**: Unregisters the upstream and tears down its associated routing.
+  - **🔑 Credentials**: Opens the Upstream Credentials panel to store, rotate, or remove API keys, Bearer tokens, or Basic auth secrets for this upstream.
+  - **Delete**: Unregisters the upstream, tears down its associated routing, and cleans up any stored upstream credentials for that path.
 
 ---
 
-## 7. ✨ AI Configuration Assistant (FreeRide)
+## 7. 🔑 Upstream Credentials (Write-Only Vault)
+
+The **Upstream Credentials** panel allows operators to attach real upstream credentials (API keys, Bearer tokens, HTTP Basic credentials, or custom headers) to any protected **REST API** or **MCP server** so AI agents **never** receive or store those secrets.
+
+> **Core principle:** Agents authenticate to the gateway using only their short-lived delegation token. The gateway injects the upstream credential strictly *after* authorization and any required human approval succeed.
+
+### Managing Credentials for an Upstream
+1. In the **Protected APIs & MCP Servers** table, click the **Credential** pill (`+ Add key` or `🔑 …`) on any row — including `/mcp`, `/mcp-emotion`, `/api-refunds`, or any custom upstream — or open **Actions ▾ → 🔑 Credentials**.
+2. Review existing credentials listed for that governed path (agent scope, auth type, target header, audit reference, expiry, and last updated metadata — raw secrets are **never** shown).
+3. To add or rotate a credential, fill in:
+   - **Auth Type**: `API Key Header` (defaults to `X-API-Key`), `Bearer Token` (`Authorization: Bearer `), `HTTP Basic Auth` (`Authorization: Basic `), or `Custom Header`.
+   - **Header Name & Value Prefix**: Editable defaults; reserved gateway/hop-by-hop headers (`Host`, `X-Auth-*`, `X-Admin-Token`, etc.) are rejected.
+   - **Agent Scope**: `*` applies to all authorized agents for this upstream, or enter a specific `agent_id` to give that agent its own credential override.
+   - **Audit Reference (optional)**: Human-readable label recorded in `audit_events` (`credential_ref`).
+   - **Expires At (optional)**: Optional expiry timestamp; once expired, the gateway fails closed (`HTTP 502`) until rotated.
+   - **Secret Value**: Write-only password input. Leave blank when editing only metadata/expiry on an existing entry, or paste a new value to rotate.
+4. Click **💾 Save Credential**. Changes take effect immediately across all gateway PEPs sharing Postgres with no container/pod restarts.
+5. Click **Remove** on any stored row to stop credential injection immediately.
+
+You can also configure an optional upstream credential directly inside **Step 1 of the 5-Step Onboarding Wizard** when adding a new API or MCP server. See [Upstream-Credentials.md](Upstream-Credentials.md) and [API.md](API.md#5-upstream-credentials-api) for CLI/API details and optional AES-256-GCM at-rest encryption (`CREDENTIALS_ENCRYPTION_KEY`).
+
+---
+
+## 8. ✨ AI Configuration Assistant (FreeRide)
 
 The AI Configuration Assistant is powered by **FreeRide Proxy**, an OpenAI-compatible router running alongside the gateway that connects to models (Google Gemini, Groq, OpenRouter, Cerebras, etc.) without complex cloud setup.
 
@@ -170,13 +196,13 @@ The AI Configuration Assistant is powered by **FreeRide Proxy**, an OpenAI-compa
 
 ---
 
-## 8. 5-Step Onboarding Wizard
+## 9. 5-Step Onboarding Wizard
 
 Click **+ Protect API or MCP Server (Wizard)** to configure an upstream manually or review an AI-generated configuration:
 
 | Step | Title | Purpose |
 | :--- | :--- | :--- |
-| **1** | **Upstream Service** | Choose Service Kind (`MCP Server` or `REST API`), Connection Mode (`Direct URL` or `Container Image`), name slug, and endpoint URL. Presets auto-detect host and port. |
+| **1** | **Upstream Service & Optional Credential** | Choose Service Kind (`MCP Server` or `REST API`), Connection Mode (`Direct URL` or `Container Image`), name slug, endpoint URL, and optionally attach a write-only **Upstream Credential** (API Key, Bearer, Basic, or Custom header). Presets auto-detect host and port. |
 | **2** | **Tool Discovery** | Automatically probes the upstream (`tools/list` for MCP, OpenAPI for REST). Highlights **Destructive Actions** (delete, remove, drop, detailed) automatically. |
 | **3** | **Access & Guardrails** | Select which tools are **Freely Permitted** vs **Require Human Approval**. Set parameter spend limits and delegation validity. |
 | **4** | **Provision & Deploy** | Deploys the upstream. In Kubernetes, automatically creates the dedicated PEP deployment, ClusterIP service, and Ingress route. In Docker/Local, updates routing and policy. |
@@ -184,7 +210,7 @@ Click **+ Protect API or MCP Server (Wizard)** to configure an upstream manually
 
 ---
 
-## 9. 🔑 Live Endpoint Tester & Token Playground
+## 10. 🔑 Live Endpoint Tester & Token Playground
 
 Test tools and policies directly from the browser without leaving the console:
 
@@ -206,7 +232,7 @@ Test tools and policies directly from the browser without leaving the console:
 
 ---
 
-## 10. Tenant Audit Trail & Decision Explorer
+## 11. Tenant Audit Trail & Decision Explorer
 
 Every single call across all protected MCP servers and APIs is audited with cryptographic provenance.
 
@@ -230,7 +256,7 @@ Every single call across all protected MCP servers and APIs is audited with cryp
 
 ---
 
-## 11. Approval Notification Channels (Telegram)
+## 12. Approval Notification Channels (Telegram)
 
 Configure real-time push alerts when actions require human approval:
 
