@@ -5,7 +5,7 @@
 **Running Agent Gateway images?** See [how to verify image signatures and digests](docs/Container-Image-Security.md).
 
 <p align="center">
-  <img src="images/overview_high_level.jpg?v=14be05f"
+  <img src="images/overview_high_level_broker.jpg"
        alt="Agent Gateway overview — governing AI agent access with runtime security, monitoring, credential brokering and rate limiting"
        width="960">
 </p>
