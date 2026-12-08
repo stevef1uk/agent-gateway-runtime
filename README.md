@@ -165,12 +165,13 @@ Choose a starting point:
 This README is the introduction. The technical detail lives in the supporting documentation:
 
 - **[Architecture](docs/Architecture.md)** — components, request flow, enforcement and supporting services.
-- **[Security model](docs/Security-Model.md)** — security properties, trust boundaries and threat considerations.
+- **[Security model](docs/Security-Model.md)** — security properties, trust boundaries, multi-layer rate limiting / DoS protection, and threat considerations.
 - **[Agent identity](docs/Agent-Identity.md)** — agent identity and delegated authority.
 - **[DPoP and RAR](docs/DPoP-and-RAR.md)** — sender-constrained tokens and fine-grained permission downscoping.
 - **[Policy and OPA](docs/Policy-and-OPA.md)** — policy-as-code and policy engine details.
 - **[Why Agent Gateway?](docs/Why-Agent-Gateway.md)** — how it complements API gateways, service meshes and policy engines.
-- **[Deployment guide](docs/Deployment-Guide.md)** — deployment and operational configuration.
+- **[Deployment guide](docs/Deployment-Guide.md)** — deployment, rate-limit tuning, and operational configuration.
+- **[Benchmarking](docs/Benchmarking.md)** — throughput/latency harness and how to disable rate limits during benchmarks.
 - **[Observability](docs/Observability.md)** — logs, audit and tracing.
 
 ## Project status and feedback

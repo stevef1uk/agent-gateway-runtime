@@ -1,27 +1,25 @@
 # Main image release notes
 
-**Release date:** 2026-11-18
+**Release date:** 2026-12-08
 
-**Image versions:** Authz `1.0.16`, TokenSvc `1.0.10`, Gateway `1.0.36`, Web `1.0.61`
+**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.37`, Web `1.0.62`
 
-This release refreshes the four public main images. The Web image contains the
-Policy Playground fix; the other three services have no application behavior
-change in this image refresh. All four images are multi-platform and include
-BuildKit SBOM and provenance attestations. Each image digest is signed with
-keyless Cosign through the main-branch GitHub Actions workflow. The
-[signing workflow run](https://github.com/stevef1uk/agent-gateway/actions/runs/44258495064)
-completed successfully.
+This release updates the four public main images with multi-layer GCRA rate
+limiting and DoS protection on the gateway and egress proxy, plus bounded
+in-memory rate-limiters across services. All four images are multi-platform and
+include BuildKit SBOM and provenance attestations. Each image digest is signed
+with keyless Cosign through the main-branch GitHub Actions workflow.
 
 ## Main image change
 
-- The Policy Playground now stores the signed-in owner of its probe
-  delegation separately from the current session subject. On identity changes,
-  it clears a delegation and comparison baseline if the owner does not match
-  (including older saved state that did not record an owner), then asks the
-  user to create a fresh delegation. A delegation belonging to the current
-  user is preserved.
-- Added an E2E regression case for clearing a legacy cached delegation after
-  an identity switch.
+- **Multi-layer GCRA rate limiting and DoS protection (`gateway 1.0.37` and egress proxy)**:
+  - Pre-auth concurrency shedding (`GATEWAY_MAX_CONCURRENT_REQUESTS`, default `512` → `503`), optional global limit (`GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN`), and per-IP rate limiting (`GATEWAY_RATE_LIMIT_IP_PER_MIN`/`BURST`, default `300/min`, burst `60` → `429` with standard `RateLimit-*` and `Retry-After` headers; `/healthz` exempt).
+  - Stricter auth/public edge limits (`GATEWAY_RATE_LIMIT_AUTH_PER_MIN`/`BURST`, default `60/min`, burst `15`) on `/oauth/*`, `POST /v1/signups` (with 4 KiB payload cap), failed `X-Admin-Token` attempts, and failed bearer/SPIFFE auth.
+  - Post-auth per-delegation/agent rate limiting (`GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN`/`BURST`, default `120/min`, burst `30`) isolating noisy agents before PDP or upstream calls.
+  - Spoof-proof client IP extraction (`GATEWAY_TRUSTED_PROXIES`), bounded request body size (`GATEWAY_MAX_BODY_BYTES`, default `4 MiB` → `413`), HTTP `ReadHeaderTimeout` / `MaxHeaderBytes` hardening, debounced 429 audit records, and Redis-backed distributed GCRA with automatic local in-memory fallback.
+  - See [Benchmarking](docs/Benchmarking.md#rate-limiting-during-benchmarks-gateway--1037) for disabling limits during throughput benchmarks and [Deployment Guide](docs/Deployment-Guide.md) for all environment variables.
+- **Bounded rate-limit memory (`authz 1.0.17`, `tokensvc 1.0.11`, `web 1.0.62`)**:
+  - Capped in-process `MemoryLimiter` key tables (`65536` entries) with expired/earliest-reset eviction so spoofed floods cannot exhaust memory.
 
 ## Demo, policy, and deployment changes
 
@@ -93,10 +91,10 @@ updated after signing and resolve to the same digests.
 
 | Service | Version | OCI index digest |
 |---|---|---|
-| Authz | `1.0.16` | `sha256:a0ce26b4f5fabae96e084d15b9777c4a730c6e530c1c4e5393e7ea170b22357f` |
-| TokenSvc | `1.0.10` | `sha256:e62ede0ee3a8308ccc5a060d95b9b2159f34b653b56514f3102833a8b5faff1c` |
-| Gateway | `1.0.36` | `sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8` |
-| Web | `1.0.61` | `sha256:12c13a7240547ed43b7cd84c37d24b751d29a0b1eef5f3fb0095acd3b9f0cc4d` |
+| Authz | `1.0.17` | `sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
+| TokenSvc | `1.0.11` | `sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
+| Gateway | `1.0.37` | `sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0` |
+| Web | `1.0.62` | `sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2` |
 
 BuildKit attaches SPDX SBOM and SLSA provenance attestations to each image
 index. Cosign signs the complete OCI index digest, including its attestation

@@ -80,12 +80,14 @@ signing information before running the image.
 
 ### Currently verified main-release images
 
-The release images below were built and published on 2026-12-08 as
-multi-platform OCI indexes (`linux/amd64`, `linux/arm64`) with BuildKit SBOM and
-provenance attestations, and the Docker Hub `:latest` aliases currently resolve
-to the same digests. Prefer the immutable references below in deployments.
+The images below were built and published on 2026-12-08, then signed by the
+GitHub Actions workflow identity above. Each signature was independently
+verified with Cosign. These are multi-platform OCI image-index digests
+(`linux/amd64`, `linux/arm64`) with BuildKit SBOM and provenance attestations,
+and the Docker Hub `:latest` aliases currently resolve to the same digests.
+Prefer the immutable references below in deployments.
 
-| Image | Version tag | Image digest |
+| Image | Version tag | Verified image digest |
 |---|---|---|
 | Authz | `1.0.17` | `docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | Token service | `1.0.11` | `docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
