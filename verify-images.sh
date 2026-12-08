@@ -6,8 +6,8 @@ OIDC_ISSUER='https://token.actions.githubusercontent.com'
 images=(
   docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250
   docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876
-  docker.io/stevef1uk/agent-gateway-gateway@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0
-  docker.io/stevef1uk/agent-gateway-web@sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2
+  docker.io/stevef1uk/agent-gateway-gateway@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0
+  docker.io/stevef1uk/agent-gateway-web@sha256:0783b692518a0f28e3e9e65324d07fb18a6456ffb3573de779bcdddfcf9f6f70
 )
 
 if ! command -v cosign >/dev/null 2>&1; then

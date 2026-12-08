@@ -2,15 +2,22 @@
 
 **Release date:** 2026-12-08
 
-**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.37`, Web `1.0.62`
+**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.38`, Web `1.0.63`
 
-This release updates the four public main images with multi-layer GCRA rate
-limiting and DoS protection on the gateway and egress proxy, plus bounded
-in-memory rate-limiters across services. All four images are multi-platform and
-include BuildKit SBOM and provenance attestations. Each image digest is signed
-with keyless Cosign through the main-branch GitHub Actions workflow.
+This release adds the Pluggable Credential Broker and Console Credential Vault
+(for both REST APIs and MCP servers) on top of the multi-layer GCRA rate
+limiting and DoS protection across the gateway and egress proxy. All four
+images are multi-platform and include BuildKit SBOM and provenance
+attestations. Each image digest is signed with keyless Cosign through the
+main-branch GitHub Actions workflow.
 
 ## Main image change
+
+- **Pluggable Credential Broker & Console Credential Vault (`gateway 1.0.38`, `web 1.0.63`)**:
+  - Gateway PEP resolves and injects upstream credentials (API key, Bearer, Basic, custom header) strictly *after* authorization and human approval succeed, strips inbound agent auth headers and echoed upstream response auth headers, zeroes secret bytes after forwarding, and audits only non-secret metadata (`credential_provider`, `credential_ref`, `credential_outcome`).
+  - Write-only Console management UI (`Protected APIs & MCP Servers → 🔑 Credentials` and Onboarding Wizard Step 1) and admin/console APIs (`/v1/credentials/`, `/api/credentials`) backed by Postgres `upstream_credentials` (`0003_credentials.sql`) with optional AES-256-GCM at-rest encryption (`CREDENTIALS_ENCRYPTION_KEY`).
+  - Pluggable file-based `CredentialProvider` registry (`CREDENTIALS_CONFIG_PATH`, `CREDENTIALS_PROVIDERS_PATH`, `CREDENTIALS_ROUTES_PATH`) with local `mock` provider and `/v1/credentials/health`.
+  - See [Upstream Credentials](docs/Upstream-Credentials.md), [UI Walkthrough §7](docs/UI-Walkthrough.md#7--upstream-credentials-write-only-vault), and [API Reference](docs/API.md).
 
 - **Multi-layer GCRA rate limiting and DoS protection (`gateway 1.0.37` and egress proxy)**:
   - Pre-auth concurrency shedding (`GATEWAY_MAX_CONCURRENT_REQUESTS`, default `512` → `503`), optional global limit (`GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN`), and per-IP rate limiting (`GATEWAY_RATE_LIMIT_IP_PER_MIN`/`BURST`, default `300/min`, burst `60` → `429` with standard `RateLimit-*` and `Retry-After` headers; `/healthz` exempt).
@@ -93,8 +100,8 @@ updated after signing and resolve to the same digests.
 |---|---|---|
 | Authz | `1.0.17` | `sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | TokenSvc | `1.0.11` | `sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
-| Gateway | `1.0.37` | `sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0` |
-| Web | `1.0.62` | `sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2` |
+| Gateway | `1.0.38` | `sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0` |
+| Web | `1.0.63` | `sha256:0783b692518a0f28e3e9e65324d07fb18a6456ffb3573de779bcdddfcf9f6f70` |
 
 BuildKit attaches SPDX SBOM and SLSA provenance attestations to each image
 index. Cosign signs the complete OCI index digest, including its attestation

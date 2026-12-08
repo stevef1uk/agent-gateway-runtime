@@ -62,7 +62,7 @@ services:
       retries: 5
 
   gateway:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -134,7 +134,7 @@ services:
   # Dedicated API PEP for the Console's catalog-demo example. Local Compose
   # does not dynamically provision PEPs for arbitrary Wizard entries.
   gateway-api-catalog-demo:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway-api-catalog-demo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -165,7 +165,7 @@ services:
 
   # Dedicated API PEP for the Console's Open-Meteo Geocoding example.
   gateway-api-geocoding:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway-api-geocoding
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -198,7 +198,7 @@ services:
 
   # Dedicated API PEP for the Console's JSONPlaceholder Users example.
   gateway-api-users:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway-api-users
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -231,7 +231,7 @@ services:
   # demoapi's counting echo accepts /refunds and makes approval execution
   # visible; JSONPlaceholder does not implement a /refunds resource.
   gateway-api-refunds:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway-api-refunds
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -278,7 +278,7 @@ services:
   # Demo 9 — CRM MCP server PEP. UPSTREAM_URL is per-instance,
   # so MCP CRM traffic gets its own PEP here: /mcp in, mcpsrv:8091 out.
   gateway-mcp:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway-mcp
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -335,7 +335,7 @@ services:
 
   # Dedicated Gateway PEP fronting the Emotion Detection MCP server
   gateway-mcp-emotion:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:5946d93715bf0711ebf8a0f6890a68d0c6eab5d8d3df969f83971790f0a2421f}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.38@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0}
     container_name: agent-gateway-gateway-mcp-emotion
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -436,7 +436,7 @@ services:
       retries: 5
 
   web:
-    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.63@sha256:bb0329d6b1c713003d38f9a277b8690e1b9c9c5895a8d9174735753ef6495733}  # All built-in API Wizard examples
+    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.63@sha256:0783b692518a0f28e3e9e65324d07fb18a6456ffb3573de779bcdddfcf9f6f70}  # All built-in API Wizard examples
     container_name: agent-gateway-web
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
