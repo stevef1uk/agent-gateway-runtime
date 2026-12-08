@@ -17,6 +17,7 @@ The Admin Console is a unified control plane for security teams, platform admini
 8. [✨ AI Configuration Assistant (FreeRide)](#8--ai-configuration-assistant-freeride)
 9. [5-Step Onboarding Wizard](#9-5-step-onboarding-wizard)
    - [Try the wizard: protect a sample REST API](#try-the-wizard-protect-a-sample-rest-api)
+   - [Try API Ninjas with an OpenBao credential](#try-api-ninjas-with-an-openbao-credential)
    - [Optional: add and verify an upstream credential](#optional-add-and-verify-an-upstream-credential)
    - [Try the existing MCP server](#try-the-existing-mcp-server)
 10. [🔑 Live Endpoint Tester & Token Playground](#10--live-endpoint-tester--token-playground)
@@ -306,10 +307,65 @@ WEB_ADMIN_EMAILS=alice@example.com \
 docker compose up -d
 ```
 
-For an API Ninjas key stored in OpenBao instead of the Console's Postgres
-store, see [Using OpenBao for an API Ninjas key](Upstream-Credentials.md#using-openbao-for-an-api-ninjas-key).
-The supplied OpenBao provider is a fixed test fixture, not a configurable
-API Ninjas connector.
+### Try API Ninjas with an OpenBao credential
+
+The Console cannot save a credential into OpenBao. Its credential fields
+write to Postgres. Instead, the local OpenBao demo imports your key from a
+Git-ignored `.env` file and configures the `catalog-demo` gateway to retrieve
+it after authorization. This uses an insecure, ephemeral OpenBao dev server:
+use only a revocable test key on a trusted machine. To create and test a
+delegation without the Console, use the [scripted walkthrough](../demo/openbao-api-ninjas/README.md#try-a-real-api-ninjas-key-locally).
+
+1. Follow step 1 of [Try a real API Ninjas key locally](../demo/openbao-api-ninjas/README.md#try-a-real-api-ninjas-key-locally)
+   to create `demo/openbao-api-ninjas/.env` and set `API_NINJAS_KEY`. From
+   `demo/`, set `CATALOG_DEMO_UPSTREAM_URL=https://api.api-ninjas.com` in
+   `demo/.env`, then run:
+
+   ```bash
+   ./ensure-secrets.sh
+   DEX_ISSUER_URL=http://dex:5556/dex OIDC_CONNECTOR_ID= WEB_ADMIN_EMAILS=alice@example.com \
+     docker compose --project-directory . -f docker-compose.yml -f openbao-api-ninjas/compose.yml \
+     up -d --build --wait web
+   bash openbao-api-ninjas/load-key.sh
+   ```
+
+   Repeat the loader after an OpenBao restart or a key rotation. Stop the
+   isolated test project first if it is using port 18080.
+2. Sign in to the Console and open **+ Protect API or MCP Server (Wizard)**.
+   In **Target & Connection**, choose **REST / HTTP API**, set slug
+   `catalog-demo`, select **Remote Upstream URL**, and enter
+   `https://api.api-ninjas.com`. Leave **Upstream Auth Type** at **None**:
+   entering the key here would store it in Postgres, not OpenBao. The
+   credential pill in the Console reflects its own store, not this static
+   OpenBao route.
+3. In **Tools / Endpoints**, select **read** only and enter the governed path
+   for an endpoint enabled on your account, for example
+   `/api-catalog-demo/v1/quotes`. Clear the other actions. In **Agent
+   Delegation**, use the exact agent ID `api-ninjas-demo-agent` and set
+   **Delegated Resource Scope** to that same path. This demo provider rejects
+   other agents, routes and actions. Choose a short lifetime and clear
+   **Revoke previous active delegations** unless that is intended.
+4. In **Approvals & Caps**, leave approval actions unchecked and the cap at
+   zero. In **Review, Provision & Test**, confirm the path and action, then
+   select **Provision Protected Service & Create Delegation**. Protect the
+   one-time agent secret and token.
+5. Open **Test Endpoint Live**, select `catalog-demo`, and send **GET**
+   `/api-catalog-demo/v1/quotes` with the resulting token and any parameters
+   required by the endpoint. A successful response depends on your API
+   Ninjas account and key. In **Audit Trail & Decision Log**, look for
+   `credential_provider=openbao`, `credential_ref=api-ninjas-key` and
+   `credential_outcome=acquired`. The gateway retrieves the key from OpenBao
+   and injects `X-Api-Key`; it does not send the key to the agent.
+6. With the same token, try another path outside the delegated scope and
+   expect **403**. Clear the token and retry the authorized path for **401**.
+   An acquired audit event proves acquisition, not that API Ninjas accepted
+   the key; check the upstream response too. Do not share generated cURL
+   commands, tokens or traces. Revoke the delegation and test key afterwards.
+
+The included [automated local test](../demo/openbao-api-ninjas/README.md#test-without-an-api-ninjas-account)
+uses a fake API and dummy key to verify injection, rotation, outage and
+recovery without sending a key to API Ninjas. For production integration
+requirements, see [Using OpenBao for an API Ninjas key](Upstream-Credentials.md#using-openbao-for-an-api-ninjas-key).
 
 ### Optional: add and verify an upstream credential
 

@@ -1,0 +1,101 @@
+# Standalone, intentionally insecure test stack. Run from demo/ with
+# --project-directory . and the OpenBao overlay. No fixed container names.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agentgw
+      POSTGRES_PASSWORD: agentgw
+      POSTGRES_DB: agent_gateway
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentgw -d agent_gateway"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.0
+    user: "${DEX_UID:-1001}:${DEX_GID:-1001}"
+    ports: ["127.0.0.1:${NINJAS_DEX_PORT:-15556}:5556"]
+    volumes:
+      - ./dex/config.local-demo.yaml:/etc/dex/config.yaml:ro
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+
+  authz:
+    image: docker.io/stevef1uk/agent-gateway-authz:1.0.17@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250
+    ports: ["127.0.0.1:${NINJAS_AUTHZ_PORT:-18081}:8081"]
+    environment:
+      PERSISTENCE: postgres
+      DATABASE_URL: postgres://agentgw:agentgw@postgres:5432/agent_gateway?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: local-demo-only-not-a-production-signing-key-0123456789
+      JWT_ISSUER: agent-gateway
+      OIDC_ISSUER_URL: http://dex:5556/dex
+      OIDC_CLIENT_ID: agent-gateway
+      AUTHZ_READ_TOKEN: agent-gateway-demo-authz-read
+    volumes:
+      - ./keys:/keys:ro
+      - ./keys/license.token:/licences/authz.token:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      dex: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8081/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  tokensvc:
+    image: docker.io/stevef1uk/agent-gateway-tokensvc:1.0.11@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876
+    ports: ["127.0.0.1:${NINJAS_TOKENSVC_PORT:-18082}:8082"]
+    environment:
+      JWT_SECRET: local-demo-only-not-a-production-signing-key-0123456789
+      JWT_ISSUER: agent-gateway
+      AUTHZ_URL: http://authz:8081
+      AUTHZ_READ_TOKEN: agent-gateway-demo-authz-read
+    volumes:
+      - ./keys:/keys:ro
+      - ./keys/license.token:/licences/tokensvc.token:ro
+    depends_on:
+      authz: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8082/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  gateway-api-catalog-demo:
+    image: docker.io/stevef1uk/agent-gateway-gateway:1.0.39@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3
+    environment:
+      AUTHZ_URL: http://authz:8081
+      AUTHZ_READ_TOKEN: agent-gateway-demo-authz-read
+      PERSISTENCE: postgres
+      DATABASE_URL: postgres://agentgw:agentgw@postgres:5432/agent_gateway?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: local-demo-only-not-a-production-signing-key-0123456789
+      JWT_ISSUER: agent-gateway
+      GATEWAY_ADMIN_TOKEN: local-demo-only-admin-token
+      UPSTREAM_PATH_PREFIX: /api-catalog-demo
+      UPSTREAM_URL: http://fake-ninjas:8095
+    volumes:
+      - ./keys:/keys:ro
+      - ./keys/license.token:/licences/gateway.token:ro
+    depends_on:
+      authz: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      fake-ninjas: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  fake-ninjas:
+    build: ./credential-provider
+    command: ["upstream"]
+    ports: ["127.0.0.1:${NINJAS_UPSTREAM_PORT:-18095}:8095"]

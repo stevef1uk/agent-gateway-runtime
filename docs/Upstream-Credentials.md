@@ -132,11 +132,11 @@ See the [local mock and OpenBao demonstration](Demos.md#credential-provider-demo
 
 The Console's credential fields write to Postgres, **not OpenBao**. To keep an
 API Ninjas key in OpenBao, provision the secret there separately and configure
-an external provider to retrieve it. The included OpenBao provider only
-supports the fixed demo agent, route, reference and secret path; it cannot be
-configured for API Ninjas without modification. The following is an integration
-recipe for an independently implemented or adapted provider, not a
-ready-to-run configuration with the supplied fixture.
+an external provider to retrieve it. For a runnable local-only example, see
+the [OpenBao API Ninjas demo](../demo/openbao-api-ninjas/README.md). Its
+provider has a fixed API Ninjas demo mode; it is not a general-purpose or
+production connector. The following is a production integration recipe for
+an independently implemented or adapted provider.
 
 1. Deploy a secured, persistent OpenBao instance with a KV v2 mount, for
    example `secret`. Provision the API Ninjas key as the `value` field at

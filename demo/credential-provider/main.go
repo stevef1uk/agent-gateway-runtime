@@ -16,9 +16,14 @@ import (
 const demoKey = "credential-demo-key"
 
 type provider struct {
-	client *http.Client
-	baoURL string
-	token  string
+	client    *http.Client
+	baoURL    string
+	token     string
+	provider  string
+	reference string
+	agent     string
+	resource  string
+	baoPath   string
 }
 
 func (p *provider) serveHTTP(w http.ResponseWriter, r *http.Request) {
@@ -47,6 +52,7 @@ func (p *provider) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
+		ProviderID          string `json:"provider_id"`
 		CredentialReference string `json:"credential_reference"`
 		AgentID             string `json:"agent_id"`
 		Resource            string `json:"resource"`
@@ -62,12 +68,12 @@ func (p *provider) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if input.CredentialReference != "demo-search" || input.AgentID != "credential-demo-agent" ||
-		input.Resource != "/credential-demo" || input.Action != "read" {
+	if input.ProviderID != p.provider || input.CredentialReference != p.reference || input.AgentID != p.agent ||
+		input.Resource != p.resource || input.Action != "read" {
 		http.NotFound(w, r)
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, p.baoURL+"/v1/secret/data/gateway/search", nil)
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, p.baoURL+p.baoPath, nil)
 	if err != nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
@@ -147,11 +153,25 @@ func main() {
 		log.Fatal("BAO_TOKEN is required")
 	}
 	p := &provider{
-		baoURL: "http://openbao:8200",
-		token:  token,
+		baoURL:   "http://openbao:8200",
+		token:    token,
+		provider: "demo-openbao", reference: "demo-search", agent: "credential-demo-agent",
+		resource: "/credential-demo", baoPath: "/v1/secret/data/gateway/search",
 		client: &http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
+	}
+	switch os.Getenv("CREDENTIAL_DEMO_MODE") {
+	case "":
+	case "api-ninjas":
+		p.baoURL = "http://bao-ninjas:8200"
+		p.provider = "openbao"
+		p.reference = "api-ninjas-key"
+		p.agent = "api-ninjas-demo-agent"
+		p.resource = "/api-catalog-demo"
+		p.baoPath = "/v1/secret/data/gateway/api-ninjas"
+	default:
+		log.Fatal("unknown CREDENTIAL_DEMO_MODE")
 	}
 	server := &http.Server{
 		Handler: http.HandlerFunc(p.serveHTTP), ReadHeaderTimeout: 5 * time.Second,

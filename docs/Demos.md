@@ -161,9 +161,9 @@ key-protected test API. The provider only accepts agent
 reference `demo-search`. It reads the `value` field from OpenBao on every
 authorized request; the gateway does not cache credentials.
 
-For an actual API key such as API Ninjas, this fixture is not a configurable
-connector. See [Using OpenBao for an API Ninjas key](Upstream-Credentials.md#using-openbao-for-an-api-ninjas-key)
-for the separate provider and gateway configuration required.
+For an API Ninjas key, see the separate
+[OpenBao API Ninjas demo](../demo/openbao-api-ninjas/README.md). Both provider
+modes are fixed local fixtures, not general-purpose or production connectors.
 
 Both runs should print `OK` for direct access **401**, gateway access **200**,
 out-of-scope **403**, and audit metadata without the fixture key. The OpenBao

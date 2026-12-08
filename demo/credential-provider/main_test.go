@@ -21,14 +21,20 @@ func TestProviderFetchesOnlyAllowedReference(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":{"data":{"value":"secret-from-bao"}}}`))
 	}))
 	defer bao.Close()
-	p := &provider{client: bao.Client(), baoURL: bao.URL, token: "token"}
-	valid := `{"credential_reference":"demo-search","agent_id":"credential-demo-agent","resource":"/credential-demo","action":"read"}`
+	p := &provider{client: bao.Client(), baoURL: bao.URL, token: "token", provider: "demo-openbao",
+		reference: "demo-search", agent: "credential-demo-agent", resource: "/credential-demo",
+		baoPath: "/v1/secret/data/gateway/search"}
+	valid := `{"provider_id":"demo-openbao","credential_reference":"demo-search","agent_id":"credential-demo-agent","resource":"/credential-demo","action":"read"}`
 	for _, tc := range []struct {
 		body string
 		code int
 	}{
 		{valid, http.StatusOK},
+		{strings.Replace(valid, "demo-openbao", "other", 1), http.StatusNotFound},
 		{strings.Replace(valid, "demo-search", "other", 1), http.StatusNotFound},
+		{strings.Replace(valid, "credential-demo-agent", "other", 1), http.StatusNotFound},
+		{strings.Replace(valid, "/credential-demo", "/other", 1), http.StatusNotFound},
+		{strings.Replace(valid, "read", "write", 1), http.StatusNotFound},
 		{valid + `{}`, http.StatusBadRequest},
 	} {
 		w := httptest.NewRecorder()
@@ -56,10 +62,12 @@ func TestProviderFailsClosedAndUpstreamRequiresKey(t *testing.T) {
 		http.Error(w, "secret-sensitive-error", http.StatusServiceUnavailable)
 	}))
 	defer bao.Close()
-	p := &provider{client: &http.Client{Timeout: time.Second}, baoURL: bao.URL, token: "token"}
+	p := &provider{client: &http.Client{Timeout: time.Second}, baoURL: bao.URL, token: "token",
+		provider: "demo-openbao", reference: "demo-search", agent: "credential-demo-agent",
+		resource: "/credential-demo", baoPath: "/v1/secret/data/gateway/search"}
 	w := httptest.NewRecorder()
 	p.serveHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/credential", strings.NewReader(
-		`{"credential_reference":"demo-search","agent_id":"credential-demo-agent","resource":"/credential-demo","action":"read"}`)))
+		`{"provider_id":"demo-openbao","credential_reference":"demo-search","agent_id":"credential-demo-agent","resource":"/credential-demo","action":"read"}`)))
 	if w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "secret-sensitive-error") {
 		t.Fatalf("unexpected provider failure: %d %q", w.Code, w.Body.String())
 	}
