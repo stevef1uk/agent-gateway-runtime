@@ -110,6 +110,48 @@ When you are done trying the demos, run `make clean` from the repo root (or `cd 
 | http://localhost:8087 | dedicated Open-Meteo gateway (needs the weather overlay — Demo 13) |
 | http://localhost:8081, :8082, :5556 | authz · tokensvc · SSO (Dex) |
 
+## Credential provider demo — mock and OpenBao
+
+This local-only demo exercises the same gateway image first with its built-in
+mock provider and then with a separately deployed OpenBao provider over a Unix
+socket. It requires a gateway image containing the external adapter; the
+currently published default gateway image does not contain it. For local
+development set `CREDENTIAL_DEMO_IMAGE` to the locally built test image.
+The image is not published by these commands.
+
+The overlay deliberately uses OpenBao **dev mode**, a public root token,
+plaintext HTTP within the Compose network, fixed test secrets, and a private
+upstream exception. It is not a production deployment or a penetration-test
+environment. OpenBao data is ephemeral. The provider is a minimal fixture,
+not a production OpenBao integration.
+
+From `demo/`, set the image and start the mock test:
+
+```bash
+export CREDENTIAL_DEMO_IMAGE=stevef1uk/agent-gateway-gateway:external-provider-test
+./ensure-secrets.sh
+DEX_ISSUER_URL=http://dex:5556/dex OIDC_CONNECTOR_ID= WEB_ADMIN_EMAILS=alice@example.com \
+  docker compose -f docker-compose.yml -f docker-compose.credentials.yml up -d --build --wait gateway tokensvc
+bash credential-provider-demo.sh mock
+```
+
+Switch only the gateway configuration to the external provider and run again:
+
+```bash
+CREDENTIAL_DEMO_CONFIG=./credential-provider/openbao.json \
+  DEX_ISSUER_URL=http://dex:5556/dex OIDC_CONNECTOR_ID= WEB_ADMIN_EMAILS=alice@example.com \
+  docker compose -f docker-compose.yml -f docker-compose.credentials.yml up -d --wait gateway tokensvc
+bash credential-provider-demo.sh openbao
+```
+
+Both runs check direct upstream rejection, authorized injection despite a
+spoofed header, an out-of-scope denial, and audit metadata without the test
+secret. The OpenBao provider reads the KV value on every authorized request;
+there is no credential cache. The OpenBao run also rotates and restores the
+test key and stops and restarts the provider to check fail-closed behaviour.
+To stop the demo services, use the same Compose
+files with `down` (without `-v` if you want to retain existing volumes).
+
 ## `demo/.env` — every variable at a glance
 
 Compose (and the scripts) read this **gitignored** file; credentials stay

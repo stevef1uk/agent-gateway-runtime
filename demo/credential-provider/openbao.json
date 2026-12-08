@@ -1,0 +1,18 @@
+{
+  "credential_providers": [
+    {
+      "id": "demo-openbao",
+      "type": "external",
+      "config": {"socket": "/run/credential-provider/provider.sock"}
+    }
+  ],
+  "credential_routing": [
+    {
+      "resource": "/credential-demo",
+      "upstream": "http://credential-demo-upstream:8095",
+      "credential_provider": "demo-openbao",
+      "credential_reference": "demo-search",
+      "injection": {"type": "api_key", "header": "X-API-Key"}
+    }
+  ]
+}

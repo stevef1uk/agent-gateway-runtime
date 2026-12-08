@@ -1,0 +1,24 @@
+{
+  "credential_providers": [
+    {
+      "id": "demo-mock",
+      "type": "mock",
+      "config": {
+        "credentials": {
+          "credential-demo-agent": {
+            "demo-search": {"type": "api_key", "value": "credential-demo-key"}
+          }
+        }
+      }
+    }
+  ],
+  "credential_routing": [
+    {
+      "resource": "/credential-demo",
+      "upstream": "http://credential-demo-upstream:8095",
+      "credential_provider": "demo-mock",
+      "credential_reference": "demo-search",
+      "injection": {"type": "api_key", "header": "X-API-Key"}
+    }
+  ]
+}

@@ -14,7 +14,7 @@ Every request follows the same enforcement order:
 2. **Authorize (`authz /v1/check`)**: AuthZ evaluates the delegation's scope, expiry, revocation, and policy rules (`ALLOW`, `REQUIRE-APPROVAL`, `DENY`).
 3. **Human Approval (when required)**: Held actions return `HTTP 202` **before** any upstream credential is acquired. Retrying after a human approves re-checks AuthZ and consumes the single-use approval.
 4. **Resolve & Acquire Credential**: Strictly *after* authorization and approval succeed, the gateway resolves the credential for the canonical governed path:
-   - First checking any static pluggable provider routes configured via `CREDENTIALS_*_PATH` (`mock`, or future AWS/Vault/Azure/GCP providers).
+   - First checking any static pluggable provider routes configured via `CREDENTIALS_*_PATH` (`mock`, or `external` in gateway builds that include the adapter).
    - Otherwise checking the **Console-managed credential store** (`console-store`) for the governed path (e.g., `/mcp`, `/mcp-emotion`, `/api-refunds`), preferring an exact `agent_id` override over the wildcard `*` entry.
 5. **Strip & Inject**: Agent-supplied authentication headers (`Authorization`, `Proxy-Authorization`, `X-API-Key`, `DPoP`, and the target header) and spoofed identity headers are stripped. The gateway injects the upstream credential using the trusted `InjectionConfig`.
 6. **Forward, Scrub & Audit**: The request is forwarded upstream, echoed authentication headers are stripped from the upstream response, secret bytes are zeroed in memory, and the audit event records only `credential_provider`, `credential_ref`, and `credential_outcome` — **never** secret material.
@@ -60,6 +60,38 @@ For environments that fetch credentials from external secret managers or local d
 | `CREDENTIALS_ENCRYPTION_KEY` | *(empty)* | Optional 32-byte key (64-char hex or base64) enabling **AES-256-GCM** encryption at rest (`enc:v1:`) for Console-stored secrets in Postgres |
 
 If a static route in `CREDENTIALS_*_PATH` matches a request path, it takes precedence over the Console credential store. If neither matches, the request is forwarded without injecting an upstream credential (existing unauthenticated upstreams continue to work unchanged).
+
+### External providers over a Unix socket
+
+Gateway builds with the `external` adapter can use separately deployed
+providers without rebuilding the gateway:
+
+```json
+{"credential_providers":[{"id":"my-provider","type":"external","config":{"socket":"/run/credential-provider/provider.sock"}}]}
+```
+
+Configuration is loaded on gateway startup. `GET /v1/health` over the socket
+must return `204`. `POST /v1/credential` receives a JSON object with verified
+`provider_id`, `credential_reference`, `agent_id`, `user_id`, `delegation_id`,
+`resource`, `action` and optional `audience`, `scopes`, `environment`,
+`request_id`. A successful response is `200` with
+`{"type":"api_key","value":"BASE64"}`, where `value` is base64-encoded
+credential bytes and optional `expires_at` is an RFC 3339 timestamp. Supported
+types are `api_key`, `bearer`, `basic` and `custom`. `404` means not found;
+other errors fail closed. Responses are capped at 64 KiB, redirects are not
+followed, and requests time out after three seconds. The route, not the
+provider, controls the injection header and prefix.
+
+Socket filesystem permissions are the trust boundary: restrict the socket and
+parent directory to the gateway and the trusted provider, mount them only
+where needed, and protect the container host. A process that can connect can
+request credentials; one that can replace the socket can impersonate the
+provider. The protocol is not authenticated independently of socket access;
+do not expose it through a TCP proxy. Providers can see secrets and request
+identity metadata and must not log them. There is no credential cache.
+
+See the [local mock and OpenBao demonstration](Demos.md#credential-provider-demo--mock-and-openbao).
+The currently published default gateway image does not yet include this adapter.
 
 ---
 
