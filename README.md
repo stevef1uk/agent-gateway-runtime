@@ -46,6 +46,11 @@ A human gives an agent a **fine-grained delegation**: what it may access and do,
 
 Decisions are recorded for audit, and a delegation can be revoked so subsequent requests are refused—even if the agent still holds an otherwise valid token.
 
+Beyond delegation and approvals, the gateway also provides built-in runtime protections:
+
+- **Pluggable Credential Broker & Console Credential Vault** — keeps upstream API keys, Bearer tokens, and Basic auth credentials out of AI agents; the gateway acquires and injects credentials strictly *after* authorization and human approval succeed, with write-only management in the Admin Console (for both REST APIs and MCP servers) and optional AES-256-GCM encryption at rest. See [Upstream Credentials](docs/Upstream-Credentials.md), [UI Walkthrough §7](docs/UI-Walkthrough.md#7--upstream-credentials-write-only-vault), and [API Reference §5](docs/API.md#5-upstream-credentials-api-8080--8083).
+- **Multi-layer rate limiting & DoS protection** — distributed Redis GCRA rate limiting (with automatic in-memory fallback) across per-IP, per-principal, auth/OAuth/signup, and global layers, alongside concurrency shedding, request body caps, and spoof-proof trusted-proxy IP extraction. See [Security Model](docs/Security-Model.md), [Deployment Guide](docs/Deployment-Guide.md), and [Benchmarking](docs/Benchmarking.md).
+
 > **Agent Gateway lets AI agents work autonomously within human-defined boundaries, while keeping people in control of consequential actions.**
 
 ### Why not just use an existing API gateway, service mesh, or OPA sidecar?
