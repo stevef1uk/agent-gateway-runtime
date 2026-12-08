@@ -96,6 +96,14 @@ it does not exist, generates independent local secrets, and restricts the
 file to your user. You do not need to copy `.env` from another machine; do
 not reuse a file containing machine-local image overrides or credentials.
 
+After `git pull`, Compose containers and an existing `demo/.env` are not
+updated automatically. To use the current signed image defaults, comment out
+any `AUTHZ_IMAGE`, `TOKENSVC_IMAGE`, `GATEWAY_IMAGE` and `WEB_IMAGE` lines in
+`demo/.env` and unset those variables in your shell if they were exported.
+Keep your existing secrets and other settings. Run the startup commands below
+again to recreate services whose configuration or image changed; refresh the
+Console in the browser. Do not remove volumes or replace `.env` just to update.
+
 ```bash
 cd demo
 ./ensure-secrets.sh

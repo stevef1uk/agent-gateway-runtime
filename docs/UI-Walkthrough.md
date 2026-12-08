@@ -227,7 +227,9 @@ entry. The sample needs internet access and **no upstream credential**.
    (Wizard)**. In **Target & Connection**, choose **REST / HTTP API**, set
    **Service Slug / Name** to `catalog-demo`, select **Remote Upstream URL**
    and enter `https://jsonplaceholder.typicode.com` as the **Upstream Base
-   URL**. Leave **Upstream Auth Type** as **None**.
+   URL** (without `/posts`). Below the URL, find **Upstream Credential
+   (Optional · Write-Only)** and leave its **Upstream Auth Type** at the
+   default **None**.
 3. In **Tools / Endpoints**, set **Permitted Resource Path Patterns** to
    `/api-catalog-demo/posts/*`. Select **read** only; clear **create**,
    **update** and **delete**.
@@ -263,6 +265,34 @@ stored credentials for that resource.
 > `CATALOG_DEMO_UPSTREAM_URL` was changed, enter that configured URL instead.
 > Local Compose does not provision arbitrary API gateways; see the
 > [README](../README.md#try-it-yourself) for the other preconfigured examples.
+> If you see “local Compose mode cannot provision arbitrary API PEPs”, check
+> that both the slug and URL match the configured example. If the credential
+> section is missing, or you have just pulled an update, check the image
+> overrides and recreate the containers as described in the README. A
+> `git pull` alone does not update a running Console.
+
+To point `catalog-demo` at another API in local Compose, stop any agents using
+it and remove any test credentials that must not be sent to the new upstream.
+For example, to use API Ninjas, add or update this line in `demo/.env`
+(do not put an API key in the URL):
+
+```text
+CATALOG_DEMO_UPSTREAM_URL=https://api.api-ninjas.com
+```
+
+From `demo/`, recreate both the Console and the dedicated gateway with the
+same value:
+
+```bash
+CATALOG_DEMO_UPSTREAM_URL=https://api.api-ninjas.com \
+  docker compose up -d web gateway-api-catalog-demo
+```
+
+Sign in again if needed. In the Wizard use the slug `catalog-demo` and the
+matching upstream base URL `https://api.api-ninjas.com`; setting the URL in the
+Wizard alone does not change the Compose gateway. To restore JSONPlaceholder,
+remove the override from `demo/.env`, unset it in your shell, and run
+`docker compose up -d web gateway-api-catalog-demo` again.
 
 ### Optional: add and verify an upstream credential
 
