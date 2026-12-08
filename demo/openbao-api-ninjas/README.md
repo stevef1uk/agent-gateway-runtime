@@ -48,7 +48,7 @@ sequenceDiagram
         G-->>A: API response
     else Denied
         Z-->>G: Deny
-        G-->>A: Denial; no credential lookup
+        G-->>A: Denial without credential lookup
     end
 ```
 
