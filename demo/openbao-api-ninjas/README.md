@@ -20,6 +20,69 @@ This is not a production connector or penetration-test environment. For real
 deployments use a secured provider and OpenBao as described in
 [Upstream Credentials](../../docs/Upstream-Credentials.md#using-openbao-for-an-api-ninjas-key).
 
+## How the gateway connects to OpenBao
+
+```mermaid
+sequenceDiagram
+    participant O as Operator
+    participant L as Key loader
+    participant A as Agent or demo script
+    participant G as Catalog gateway and credential broker
+    participant Z as AuthZ
+    participant P as OpenBao provider
+    participant B as OpenBao KV v2
+    participant N as API Ninjas
+
+    O->>L: Put API key in local .env and run load-key.sh
+    L->>B: Store key at secret/gateway/api-ninjas
+    A->>G: Request with delegated agent token
+    G->>Z: Check delegation and authorization
+    alt Authorized
+        Z-->>G: Allow
+        G->>P: Request api-ninjas-key over Unix socket
+        P->>B: Read secret using OpenBao token
+        B-->>P: API key
+        P-->>G: API key
+        G->>N: Forward request with X-Api-Key
+        N-->>G: API response
+        G-->>A: API response
+    else Denied
+        Z-->>G: Deny
+        G-->>A: Denial; no credential lookup
+    end
+```
+
+1. **Provision:** The operator places the key in the ignored local `.env`.
+   `load-key.sh` sends it to the demo OpenBao server; the Console's credential
+   form is not involved.
+2. **Authorize:** The agent sends its delegated token to the dedicated
+   `gateway-api-catalog-demo` service. The gateway checks authorization with
+   AuthZ before requesting any upstream credential.
+3. **Resolve:** For `/api-catalog-demo`, the gateway's
+   [`credentials.json`](credentials.json) selects its built-in `external`
+   adapter and the reference `api-ninjas-key`. The adapter sends the reference
+   and verified request context to the separate `bao-ninjas-provider`
+   container over HTTP on a shared Unix socket. The provider checks the
+   allowed agent, resource, action and reference, then maps the reference to
+   `secret/gateway/api-ninjas` and reads its `value` from OpenBao.
+4. **Forward:** The provider returns the key to the gateway. The gateway
+   injects it as `X-Api-Key` in the server-to-server request to API Ninjas;
+   the agent uses its own delegated token, not the upstream key. Audit records
+   the provider and reference rather than the key.
+
+The gateway does **not** connect to OpenBao directly or need its token: the
+provider owns that connection. A different provider can implement the same
+socket protocol without rebuilding the gateway. This demo reads OpenBao on
+each authorized request, so rotation is picked up on the next request. If
+the provider is unavailable for a matched route, the gateway fails closed
+instead of forwarding the request.
+
+The socket directory's filesystem permissions are the gateway/provider trust
+boundary. In this demo, the provider uses a public root token and plaintext
+HTTP to OpenBao on the Compose network; these are **not production controls**.
+See the [external-provider guidance](../../docs/Upstream-Credentials.md#external-providers-over-a-unix-socket)
+for the protocol and production security requirements.
+
 ## Test without an API Ninjas account
 
 From `demo/`, with Docker Compose, Go image build access, `curl`, `python3`,
