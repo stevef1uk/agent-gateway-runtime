@@ -7,7 +7,7 @@ images=(
   docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250
   docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876
   docker.io/stevef1uk/agent-gateway-gateway@sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0
-  docker.io/stevef1uk/agent-gateway-web@sha256:0783b692518a0f28e3e9e65324d07fb18a6456ffb3573de779bcdddfcf9f6f70
+  docker.io/stevef1uk/agent-gateway-web@sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935
 )
 
 if ! command -v cosign >/dev/null 2>&1; then

@@ -436,7 +436,7 @@ services:
       retries: 5
 
   web:
-    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.63@sha256:0783b692518a0f28e3e9e65324d07fb18a6456ffb3573de779bcdddfcf9f6f70}  # All built-in API Wizard examples
+    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.64@sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935}  # All built-in API Wizard examples
     container_name: agent-gateway-web
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]

@@ -2,7 +2,7 @@
 
 **Release date:** 2026-12-08
 
-**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.38`, Web `1.0.63`
+**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.38`, Web `1.0.64`
 
 This release adds the Pluggable Credential Broker and Console Credential Vault
 (for both REST APIs and MCP servers) on top of the multi-layer GCRA rate
@@ -13,6 +13,9 @@ main-branch GitHub Actions workflow.
 
 ## Main image change
 
+- **Credential mirror fix (`web 1.0.64`)**: MCP credential deletion now
+  matches the mirrored credential by resource and agent, and mirror failures
+  are reported so operators can retry.
 - **Pluggable Credential Broker & Console Credential Vault (`gateway 1.0.38`, `web 1.0.63`)**:
   - Gateway PEP resolves and injects upstream credentials (API key, Bearer, Basic, custom header) strictly *after* authorization and human approval succeed, strips inbound agent auth headers and echoed upstream response auth headers, zeroes secret bytes after forwarding, and audits only non-secret metadata (`credential_provider`, `credential_ref`, `credential_outcome`).
   - Write-only Console management UI (`Protected APIs & MCP Servers → 🔑 Credentials` and Onboarding Wizard Step 1) and admin/console APIs (`/v1/credentials/`, `/api/credentials`) backed by Postgres `upstream_credentials` (`0003_credentials.sql`) with optional AES-256-GCM at-rest encryption (`CREDENTIALS_ENCRYPTION_KEY`).
@@ -101,7 +104,7 @@ updated after signing and resolve to the same digests.
 | Authz | `1.0.17` | `sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | TokenSvc | `1.0.11` | `sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
 | Gateway | `1.0.38` | `sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0` |
-| Web | `1.0.63` | `sha256:0783b692518a0f28e3e9e65324d07fb18a6456ffb3573de779bcdddfcf9f6f70` |
+| Web | `1.0.64` | `sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935` |
 
 BuildKit attaches SPDX SBOM and SLSA provenance attestations to each image
 index. Cosign signs the complete OCI index digest, including its attestation
