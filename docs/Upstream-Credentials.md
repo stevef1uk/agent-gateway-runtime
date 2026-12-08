@@ -129,6 +129,120 @@ general-purpose production connector.
 
 See the [local mock and OpenBao demonstration](Demos.md#credential-provider-demo--mock-and-openbao).
 
+### Building a provider for another credential store
+
+The [OpenBao demo provider](../demo/credential-provider/main.go) is a starting
+point for a **separate provider service**. The gateway's `external` adapter
+talks HTTP over a Unix socket; the provider translates those requests to
+your store's API. You build and deploy the provider, not a new gateway image.
+The supplied code is a deliberately insecure, fixed local fixture, not a
+production-ready SDK or a configurable connector.
+
+1. **Copy the example and choose a mapping.** From the runtime repository
+   root, copy the source into your own provider project:
+
+   ```bash
+   mkdir -p my-credential-provider
+   cp -f demo/credential-provider/main.go demo/credential-provider/main_test.go \
+     demo/credential-provider/go.mod demo/credential-provider/Dockerfile \
+     my-credential-provider/
+   ```
+
+   In `main.go`, the `api-ninjas` mode currently binds one provider ID,
+   reference, agent, resource and action to one OpenBao path. Replace those
+   hard-coded demo values with a trusted, operator-controlled mapping for
+   your store. A reference such as `search-key` is an opaque identifier, not
+   a caller-supplied store path. Restrict mappings by the relevant identity,
+   resource and action; don't turn arbitrary request fields into unrestricted
+   store lookups. The demo's single cached value is safe only for its single
+   fixed mapping: for multiple credentials, partition any cache by all
+   identity and authorization attributes that affect the result.
+2. **Replace the store-specific operations.** In `credential`, replace the
+   OpenBao URL, token header and KV response parsing with your store's
+   authenticated API or SDK. Replace the OpenBao-specific `/v1/health` check
+   with one appropriate for your provider. Use the store's supported
+   authentication, least-privilege read access, verified TLS, bounded
+   timeouts, safe error messages, and a secure process for provisioning and
+   rotating the provider's own identity. Do not copy the demo root token,
+   plaintext HTTP, fixed test key, fake upstream, or `.env` secret handling
+   into production. Update the copied tests and Dockerfile for your source
+   files, dependencies and patched build/runtime images.
+3. **Implement the gateway protocol.** Keep an HTTP server on the Unix socket.
+   The gateway sends `POST /v1/credential` after authorization, for example:
+
+   ```json
+   {
+     "provider_id": "my-provider",
+     "credential_reference": "search-key",
+     "agent_id": "search-agent",
+     "user_id": "user-123",
+     "delegation_id": "delegation-123",
+     "resource": "/api/search",
+     "action": "read"
+   }
+   ```
+
+   `resource` is the matched credential route's resource prefix; the gateway
+   may also send `audience`, `scopes`, `environment` and `request_id`. Check
+   the applicable fields against your trusted mapping **before** returning a
+   cached or freshly retrieved secret. The gateway constructs this context
+   after authorization, but the socket protocol has no independent caller
+   authentication: anyone with socket access can forge a request.
+
+   Return HTTP `200` with a JSON object containing the credential `type` and
+   base64-encoded `value` bytes. For example, this is the non-secret string
+   `dummy-value`:
+
+   ```json
+   {"type":"api_key","value":"ZHVtbXktdmFsdWU="}
+   ```
+
+   In Go, JSON encoding a `[]byte` produces this base64 representation. The
+   type must match the route's `injection.type`; supported values are
+   `api_key`, `bearer`, `basic` and `custom`. If the store supplies a
+   credential expiry, return `expires_at` as an RFC 3339 timestamp and never
+   cache or serve it beyond that expiry. Return `404` when a mapping or
+   credential is not found and a non-`200` error, such as `503`, when the
+   store is unavailable. `GET /v1/health` must return `204` when healthy.
+   The gateway limits the response to 64 KiB and waits at most three seconds;
+   allow time for your store call and response within that deadline.
+4. **Deploy and wire the provider.** Run it as a separate process or
+   container on the gateway host or in the same pod, with a protected shared
+   socket directory. Use restrictive ownership and permissions so only the
+   intended gateway and provider can access or replace the socket. The
+   [demo Compose overlay](../demo/openbao-api-ninjas/compose.yml) illustrates
+   the shared volume and `CREDENTIALS_CONFIG_PATH`, but its OpenBao server,
+   token and other settings are for local testing only.
+
+   Configure the gateway that actually serves the protected API using the
+   [external-provider JSON example above](#external-providers-over-a-unix-socket):
+   set `id` and `credential_provider` to the same provider ID, set
+   `config.socket` to the provider's absolute socket path **inside the gateway
+   container**, and bind the governed `resource` to the trusted
+   `credential_reference` and injection header. Mount the JSON read-only and
+   set `CREDENTIALS_CONFIG_PATH` to its container path. Recreate the gateway
+   after changing its configuration. The route chooses the upstream and
+   injection; the provider must not choose them from untrusted input.
+5. **Test and operate it.** Start with a dummy credential and an upstream you
+   control. Adapt `main_test.go` to test allowed and rejected mappings, store
+   errors, expiry, rotation, concurrent requests and cache behavior, including
+   disabled caching. Run `go test -race ./...`, `go vet ./...`, and your
+   organization's dependency and container security scans. Then test through
+   the gateway: an allowed request should reach the upstream with the
+   credential, denied or held requests must not fetch it, and missing or
+   unavailable credentials on a matched route must fail closed. Verify audit
+   metadata and ensure secrets do not appear in responses, logs or traces.
+
+An optional provider cache should be bounded in memory and time, respect
+credential expiry, and have a configurable TTL including `0` to disable it.
+Document the maximum rotation/revocation delay and whether a still-valid
+cached value may be served during a store outage; never serve expired data.
+The gateway does not cache or invalidate provider caches. A path that does not
+match a static credential route can fall back to the Console store or no
+credential, so test route coverage rather than assuming it fails closed.
+Console credential management does not provision or rotate secrets in your
+external store.
+
 ### Using OpenBao for an API Ninjas key
 
 The Console's credential fields write to Postgres, **not OpenBao**. To keep an

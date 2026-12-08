@@ -87,6 +87,9 @@ HTTP to OpenBao on the Compose network; these are **not production controls**.
 See the [external-provider guidance](../../docs/Upstream-Credentials.md#external-providers-over-a-unix-socket)
 for the protocol and production security requirements.
 
+To adapt the demo code for a different secret manager, follow
+[Building a provider for another credential store](../../docs/Upstream-Credentials.md#building-a-provider-for-another-credential-store).
+
 ### Configure the credential cache
 
 Set `OPENBAO_CACHE_TTL` in `demo/.env` or export it before starting the
