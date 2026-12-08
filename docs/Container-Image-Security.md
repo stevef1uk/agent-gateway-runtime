@@ -44,7 +44,7 @@ digests; do not use the main-release identity to verify them.
 For a public Docker Hub tag, inspect the registry manifest with Docker Buildx:
 
 ```bash
-docker buildx imagetools inspect docker.io/stevef1uk/agent-gateway-gateway:1.0.36
+docker buildx imagetools inspect docker.io/stevef1uk/agent-gateway-gateway:1.0.37
 ```
 
 Use the digest only when it matches the publisher's trusted release record.
@@ -64,7 +64,7 @@ OIDC_ISSUER='https://token.actions.githubusercontent.com'
 cosign verify \
   --certificate-identity "$SIGNER_ID" \
   --certificate-oidc-issuer "$OIDC_ISSUER" \
-  'docker.io/stevef1uk/agent-gateway-gateway@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8'
+  'docker.io/stevef1uk/agent-gateway-gateway@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0'
 ```
 
 If the publisher instead distributes a public key and its fingerprint through
@@ -80,18 +80,17 @@ signing information before running the image.
 
 ### Currently verified main-release images
 
-The images below were built and published on 2026-11-18, then signed by the
-GitHub Actions workflow identity above. Each signature was independently
-verified with Cosign. These are multi-platform image-index digests, and the
-Docker Hub `:latest` aliases currently resolve to the same digests. Prefer
-the immutable references below in deployments.
+The release images below were built and published on 2026-12-08 as
+multi-platform OCI indexes (`linux/amd64`, `linux/arm64`) with BuildKit SBOM and
+provenance attestations, and the Docker Hub `:latest` aliases currently resolve
+to the same digests. Prefer the immutable references below in deployments.
 
-| Image | Version tag | Verified image digest |
+| Image | Version tag | Image digest |
 |---|---|---|
-| Authz | `1.0.16` | `docker.io/stevef1uk/agent-gateway-authz@sha256:a0ce26b4f5fabae96e084d15b9777c4a730c6e530c1c4e5393e7ea170b22357f` |
-| Token service | `1.0.10` | `docker.io/stevef1uk/agent-gateway-tokensvc@sha256:e62ede0ee3a8308ccc5a060d95b9b2159f34b653b56514f3102833a8b5faff1c` |
-| Gateway | `1.0.36` | `docker.io/stevef1uk/agent-gateway-gateway@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8` |
-| Web | `1.0.61` | `docker.io/stevef1uk/agent-gateway-web@sha256:12c13a7240547ed43b7cd84c37d24b751d29a0b1eef5f3fb0095acd3b9f0cc4d` |
+| Authz | `1.0.17` | `docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
+| Token service | `1.0.11` | `docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
+| Gateway | `1.0.37` | `docker.io/stevef1uk/agent-gateway-gateway@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0` |
+| Web | `1.0.62` | `docker.io/stevef1uk/agent-gateway-web@sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2` |
 
 To re-verify all four from the runtime repository root, run:
 
@@ -147,7 +146,7 @@ and will report no matching attestations. Inspect the index descriptors with:
 
 ```bash
 docker buildx imagetools inspect \
-  docker.io/stevef1uk/agent-gateway-gateway@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8
+  docker.io/stevef1uk/agent-gateway-gateway@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0
 ```
 
 Look for `unknown/unknown` attestation manifests and the

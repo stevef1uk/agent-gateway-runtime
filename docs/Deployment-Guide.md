@@ -62,16 +62,16 @@ running more replicas in front of your load balancer.
 | Licence token file (e.g. `license.token`) | Time-limited right-to-run, signed by the vendor |
 
 Throughout this document replace the image prefix with the registry path on
-your licence, e.g. `docker.io/stevef1uk/agent-gateway-authz:1.0.16`.
+your licence, e.g. `docker.io/stevef1uk/agent-gateway-authz:1.0.17`.
 
 The images are published on Docker Hub under `stevef1uk` and can be pulled
 as:
 
 ```bash
-docker pull stevef1uk/agent-gateway-authz:1.0.16
-docker pull stevef1uk/agent-gateway-gateway:1.0.36
-docker pull stevef1uk/agent-gateway-tokensvc:1.0.10
-docker pull stevef1uk/agent-gateway-web:1.0.61
+docker pull stevef1uk/agent-gateway-authz:1.0.17
+docker pull stevef1uk/agent-gateway-gateway:1.0.37
+docker pull stevef1uk/agent-gateway-tokensvc:1.0.11
+docker pull stevef1uk/agent-gateway-web:1.0.62
 ```
 
 Each tag is a **multi-arch** manifest (`linux/amd64` + `linux/arm64`), so the
@@ -193,10 +193,10 @@ runtime repository root, verify its signatures:
 Then put these current immutable references in `demo/.env`:
 
 ```dotenv
-AUTHZ_IMAGE=docker.io/stevef1uk/agent-gateway-authz:1.0.16@sha256:a0ce26b4f5fabae96e084d15b9777c4a730c6e530c1c4e5393e7ea170b22357f
-TOKENSVC_IMAGE=docker.io/stevef1uk/agent-gateway-tokensvc:1.0.10@sha256:e62ede0ee3a8308ccc5a060d95b9b2159f34b653b56514f3102833a8b5faff1c
-GATEWAY_IMAGE=docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8
-WEB_IMAGE=docker.io/stevef1uk/agent-gateway-web:1.0.61@sha256:12c13a7240547ed43b7cd84c37d24b751d29a0b1eef5f3fb0095acd3b9f0cc4d
+AUTHZ_IMAGE=docker.io/stevef1uk/agent-gateway-authz:1.0.17@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250
+TOKENSVC_IMAGE=docker.io/stevef1uk/agent-gateway-tokensvc:1.0.11@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876
+GATEWAY_IMAGE=docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0
+WEB_IMAGE=docker.io/stevef1uk/agent-gateway-web:1.0.62@sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2
 ```
 
 These public image digests are built for the runtime demo's matching demo
@@ -685,10 +685,29 @@ console additionally enforces:
   delegation's agent secret; minting for legacy delegations without a digest
   requires `TOKENSVC_ALLOW_NO_SECRET_MINT=1` (dev only — leave unset).
 
-- **Public endpoints are rate-limited per client IP.** `POST /token` and
-  `/token/exchange` default to 60 req/min (`TOKENSVC_RATE_LIMIT_PER_MIN`),
-  `GET /oidc/login` to 30 req/min (`WEB_RATE_LIMIT_PER_MIN`); excess requests
-  get `429` + `Retry--After`. Set the variable to `0` to disable.
+- **Public endpoints and gateway traffic are rate-limited (GCRA).**
+  `tokensvc` (`POST /token`, `/token/exchange`) defaults to 60 req/min
+  (`TOKENSVC_RATE_LIMIT_PER_MIN`), and `web` (`GET /oidc/login`) defaults to
+  30 req/min (`WEB_RATE_LIMIT_PER_MIN`). On `gateway` (≥ `1.0.37`) and its
+  egress proxy (`:8088`), multi-layer GCRA rate limiting and DoS protections
+  are active by default (backed by Redis across replicas when `REDIS_URL` is
+  set, with automatic local in-memory fallback if Redis is unreachable; `/healthz`
+  is always exempt). Over-limit responses return `429 Too Many Requests` with
+  standard `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, and
+  `Retry-After` headers; saturated concurrency returns `503` with `Retry-After: 1`.
+  Set any `*_PER_MIN`, `GATEWAY_MAX_CONCURRENT_REQUESTS`, or
+  `GATEWAY_MAX_BODY_BYTES` variable to `0` to disable that layer (for example
+  during high-throughput benchmarks):
+
+  | Gateway variable | Default | Purpose |
+  |---|---|---|
+  | `GATEWAY_RATE_LIMIT_IP_PER_MIN` / `BURST` | `300` / `60` | Pre-auth per-client-IP rate limit across gateway and proxy routes |
+  | `GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN` / `BURST` | `120` / `30` | Post-auth per-delegation (or agent) rate limit before PDP/upstream calls |
+  | `GATEWAY_RATE_LIMIT_AUTH_PER_MIN` / `BURST` | `60` / `15` | Strict per-IP cap on `/oauth/*`, `POST /v1/signups`, failed `X-Admin-Token`, and failed bearer/SPIFFE auth |
+  | `GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN` / `BURST` | `0` / `0` | Optional aggregate request limit across all clients (`0` = off) |
+  | `GATEWAY_MAX_CONCURRENT_REQUESTS` | `512` | Max concurrent in-flight requests before `503` load shedding |
+  | `GATEWAY_MAX_BODY_BYTES` | `4194304` | Max request body size (`4 MiB`; returns `413` if exceeded) |
+  | `GATEWAY_TRUSTED_PROXIES` | *(empty)* | Comma-separated trusted proxy IPs/CIDRs; when empty, `X-Forwarded-For` is ignored to prevent IP spoofing |
 - **Postgres and Redis are not published to the LAN** in the demo compose —
   only the services reach them over the compose network.
 - **Supply-chain scans are clean.** `govulncheck` (Go toolchain 1.26.9 +

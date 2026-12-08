@@ -74,6 +74,42 @@ go run . -c 50 -d 20s
 > stack with a real IdP you would mint the agent token another way — the
 > measurement itself is engine- and IdP-agnostic.
 
+### Rate limiting during benchmarks (gateway ≥ 1.0.37)
+
+Gateway `1.0.37+` ships with multi-layer DoS rate limiting and concurrency
+shedding enabled by default:
+
+- **Per client IP**: burst `60`, sustained `300 req/min`
+- **Per delegation / principal**: burst `30`, sustained `120 req/min`
+- **Auth / public endpoints**: burst `15`, sustained `60 req/min`
+- **Max concurrent in-flight requests**: `512` (returns `503` above that)
+
+Under a high-throughput load test from one IP and one delegation, the gateway
+will return **`429 Too Many Requests`** (or `503` if concurrency exceeds `512`)
+once that default budget is exhausted. Before running `make bench`,
+`./demo/bench-engines.sh`, or `go run .`, temporarily recreate `gateway` with
+the benchmark limits disabled (or raised above your target throughput):
+
+```bash
+cd demo
+GATEWAY_RATE_LIMIT_IP_PER_MIN=0 \
+GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN=0 \
+GATEWAY_RATE_LIMIT_AUTH_PER_MIN=0 \
+GATEWAY_MAX_CONCURRENT_REQUESTS=0 \
+  docker compose up -d --no-deps gateway
+```
+
+Run your benchmark, then restore the default rate limits when finished:
+
+```bash
+cd demo
+docker compose up -d --no-deps gateway
+```
+
+If you are using the `egress` Compose overlay (`-f docker-compose.egress.yml`),
+include `-f docker-compose.egress.yml` in both `docker compose up -d --no-deps`
+commands so `GATEWAY_PROXY_ADDR` stays enabled.
+
 ## Reading the output
 
 ```
@@ -94,7 +130,9 @@ denied POST /mail/send  20    100961  16825.1  1.17ms  1.12ms  1.50ms  2.08ms  6
 
 A healthy run shows **`errors 0`** and one status code per row. A stray `502`,
 `5xx`, or a non-empty `errors` column under load is a real signal — and is
-exactly what the benchmark is for (see below).
+exactly what the benchmark is for (see below). If you see **`429`** (or **`503`**
+with `Retry-After: 1`) on gateway `1.0.37+`, gateway rate limiting or the
+in-flight concurrency cap is active; see *Rate limiting during benchmarks* above.
 
 ## Comparing the two policy engines
 

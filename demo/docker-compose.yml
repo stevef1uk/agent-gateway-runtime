@@ -10,7 +10,7 @@
 
 services:
   authz:
-    image: ${AUTHZ_IMAGE:-docker.io/stevef1uk/agent-gateway-authz:1.0.16@sha256:a0ce26b4f5fabae96e084d15b9777c4a730c6e530c1c4e5393e7ea170b22357f}
+    image: ${AUTHZ_IMAGE:-docker.io/stevef1uk/agent-gateway-authz:1.0.17@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250}
     container_name: agent-gateway-authz
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -39,7 +39,7 @@ services:
       retries: 5
 
   tokensvc:
-    image: ${TOKENSVC_IMAGE:-docker.io/stevef1uk/agent-gateway-tokensvc:1.0.10@sha256:e62ede0ee3a8308ccc5a060d95b9b2159f34b653b56514f3102833a8b5faff1c}
+    image: ${TOKENSVC_IMAGE:-docker.io/stevef1uk/agent-gateway-tokensvc:1.0.11@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876}
     container_name: agent-gateway-tokensvc
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -62,7 +62,7 @@ services:
       retries: 5
 
   gateway:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -91,6 +91,18 @@ services:
       # Real downstream: the demo protected API (executed_count proves how
       # often it ran). Remove to restore the gateway's synthetic echo.
       - UPSTREAM_URL=http://demoapi:8090
+      # Multi-layer GCRA rate limiting & DoS protection (empty = binary defaults; 0 = disable).
+      - GATEWAY_RATE_LIMIT_IP_PER_MIN=${GATEWAY_RATE_LIMIT_IP_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_IP_BURST=${GATEWAY_RATE_LIMIT_IP_BURST:-}
+      - GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN=${GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_PRINCIPAL_BURST=${GATEWAY_RATE_LIMIT_PRINCIPAL_BURST:-}
+      - GATEWAY_RATE_LIMIT_AUTH_PER_MIN=${GATEWAY_RATE_LIMIT_AUTH_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_AUTH_BURST=${GATEWAY_RATE_LIMIT_AUTH_BURST:-}
+      - GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN=${GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_GLOBAL_BURST=${GATEWAY_RATE_LIMIT_GLOBAL_BURST:-}
+      - GATEWAY_MAX_CONCURRENT_REQUESTS=${GATEWAY_MAX_CONCURRENT_REQUESTS:-}
+      - GATEWAY_MAX_BODY_BYTES=${GATEWAY_MAX_BODY_BYTES:-}
+      - GATEWAY_TRUSTED_PROXIES=${GATEWAY_TRUSTED_PROXIES:-}
       # Telegram approval notifications: values come from demo/.env (gitignored)
       # exported via the shell env; empty = channel off. Run compose FROM THIS
       # DIRECTORY so demo/.env is picked up (or export the variables yourself).
@@ -119,7 +131,7 @@ services:
   # Dedicated API PEP for the Console's catalog-demo example. Local Compose
   # does not dynamically provision PEPs for arbitrary Wizard entries.
   gateway-api-catalog-demo:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway-api-catalog-demo
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -149,7 +161,7 @@ services:
 
   # Dedicated API PEP for the Console's Open-Meteo Geocoding example.
   gateway-api-geocoding:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway-api-geocoding
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -181,7 +193,7 @@ services:
 
   # Dedicated API PEP for the Console's JSONPlaceholder Users example.
   gateway-api-users:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway-api-users
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -213,7 +225,7 @@ services:
   # demoapi's counting echo accepts /refunds and makes approval execution
   # visible; JSONPlaceholder does not implement a /refunds resource.
   gateway-api-refunds:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway-api-refunds
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -228,6 +240,18 @@ services:
       - GATEWAY_ADMIN_TOKEN=${GATEWAY_ADMIN_TOKEN:?Run ./ensure-secrets.sh from demo/}
       - UPSTREAM_PATH_PREFIX=/api-refunds
       - UPSTREAM_URL=http://demoapi:8090
+      # Multi-layer GCRA rate limiting & DoS protection (empty = binary defaults; 0 = disable).
+      - GATEWAY_RATE_LIMIT_IP_PER_MIN=${GATEWAY_RATE_LIMIT_IP_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_IP_BURST=${GATEWAY_RATE_LIMIT_IP_BURST:-}
+      - GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN=${GATEWAY_RATE_LIMIT_PRINCIPAL_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_PRINCIPAL_BURST=${GATEWAY_RATE_LIMIT_PRINCIPAL_BURST:-}
+      - GATEWAY_RATE_LIMIT_AUTH_PER_MIN=${GATEWAY_RATE_LIMIT_AUTH_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_AUTH_BURST=${GATEWAY_RATE_LIMIT_AUTH_BURST:-}
+      - GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN=${GATEWAY_RATE_LIMIT_GLOBAL_PER_MIN:-}
+      - GATEWAY_RATE_LIMIT_GLOBAL_BURST=${GATEWAY_RATE_LIMIT_GLOBAL_BURST:-}
+      - GATEWAY_MAX_CONCURRENT_REQUESTS=${GATEWAY_MAX_CONCURRENT_REQUESTS:-}
+      - GATEWAY_MAX_BODY_BYTES=${GATEWAY_MAX_BODY_BYTES:-}
+      - GATEWAY_TRUSTED_PROXIES=${GATEWAY_TRUSTED_PROXIES:-}
     volumes:
       - ./keys:/keys:ro
       - ./keys/license.token:/licences/gateway.token:ro
@@ -245,7 +269,7 @@ services:
   # Demo 9 — CRM MCP server PEP. UPSTREAM_URL is per-instance,
   # so MCP CRM traffic gets its own PEP here: /mcp in, mcpsrv:8091 out.
   gateway-mcp:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway-mcp
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -301,7 +325,7 @@ services:
 
   # Dedicated Gateway PEP fronting the Emotion Detection MCP server
   gateway-mcp-emotion:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.36@sha256:2dce006ce0b53bdeb57525b3d993809fbc802a24e1dcfd39e46dde1a4ee72ce8}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.37@sha256:ec667c0a07d71b887b6a77b603bd0e83f6ba4b4bfc61a37b6c4d4444edd309f0}
     container_name: agent-gateway-gateway-mcp-emotion
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
@@ -400,7 +424,7 @@ services:
       retries: 5
 
   web:
-    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.61@sha256:12c13a7240547ed43b7cd84c37d24b751d29a0b1eef5f3fb0095acd3b9f0cc4d}  # All built-in API Wizard examples
+    image: ${WEB_IMAGE:-docker.io/stevef1uk/agent-gateway-web:1.0.62@sha256:73a92a2a77095e3db272af66bab84b6c4bff8f5f2a627e227d32489ad0b892a2}  # All built-in API Wizard examples
     container_name: agent-gateway-web
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
