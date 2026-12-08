@@ -62,32 +62,42 @@ class participant in the authorization loop.
 
 ## Pluggable Credential Broker & Console Credential Store
 
-Agent Gateway separates **agent authority** (short-lived delegation tokens) from **upstream service credentials** (API keys, Bearer tokens, OAuth credentials, Basic auth). The gateway PEP owns credential acquisition and injection; the agent never sees upstream secrets.
+Agent Gateway separates **agent authority** (short-lived delegation tokens) from **upstream service credentials** (API keys, bearer tokens and Basic auth). The Credential Broker is part of the gateway PEP, not a separate service. It resolves and injects credentials for governed REST APIs and MCP servers after the request is authorised and any required approval has been consumed. The agent does not need the upstream secret.
 
 ```mermaid
-flowchart LR
-    A["AI Agent"] -->|"Bearer / DPoP JWT"| G["Gateway PEP"]
-    G -->|"1. AuthZ /v1/check"| AZ["AuthZ Service"]
-    AZ -->|"ALLOW"| G
-    G -->|"2. Resolve credential"| CR["Credential Resolver"]
-    CR -->|"Static routes"| REG["Provider Registry (mock / AWS / Vault / ...)"]
-    CR -->|"Console-managed"| CS["Console Store (Postgres upstream_credentials)"]
-    CR -->|"3. Strip agent auth & inject"| G
-    G -->|"4. Authorized request"| UP["Protected REST API / MCP Server"]
-    UP -->|"5. Response (auth headers scrubbed)"| G
-    G -->|"6. Audit metadata only (no secrets)"| AUD["Postgres audit_events"]
+flowchart TD
+    A["AI agent"] -->|"Delegated request"| PEP
+    subgraph GW["Gateway service"]
+        PEP["PEP: authenticate, rate-limit and check policy"]
+        APPROVAL["Approval gate, when required"]
+        BROKER["Credential Broker: resolve and inject"]
+        PEP -->|"Allowed"| APPROVAL
+        APPROVAL -->|"Approved or not required"| BROKER
+    end
+    PEP <-->|"Decision"| AZ["AuthZ"]
+    PEP -->|"Denied"| STOP["No upstream call"]
+    APPROVAL -->|"Held"| STOP
+    BROKER -->|"Matching static route"| REG["Provider registry"]
+    BROKER -->|"No static route"| STORE["Console credential store"]
+    STORE --> DB[("Postgres: upstream_credentials")]
+    OP["Operator"] -->|"Write-only credential management"| WEB["Web console"]
+    WEB -->|"Gateway admin API"| STORE
+    BROKER -->|"Authorised request, credential injected if configured"| UP["REST API or MCP server"]
+    BROKER -->|"Credential metadata, not secrets"| AUD["Audit sink"]
 ```
 
 Key architectural properties:
 
 - **Strict ordering**: Credential resolution executes inside `Server.forward()` *only after* authentication, rate limiting, RFC 9396 RAR checks, `authz /v1/check`, and single-use human approval succeed. Denied (`403`) or held (`202`) calls never touch any provider or store.
 - **Two complementary sources**:
-  1. **Pluggable `CredentialProvider` registry** (`CREDENTIALS_*_PATH`): File-configured routes for external secret brokers (`mock` for local demos; extensible to AWS IAM Credential Broker, HashiCorp Vault, Azure Key Vault, GCP Secret Manager).
+  1. **Pluggable `CredentialProvider` registry** (`CREDENTIALS_*_PATH`): File-configured routes select a provider, credential reference and injection rule. The supplied `mock` provider supports local demos; external broker integrations require additional provider implementations.
   2. **Console Credential Store (`console-store`)**: Managed via Console UI (`/api/credentials`) or gateway admin API (`/v1/credentials/`), persisted in Postgres `upstream_credentials` (`0003_credentials.sql`) with optional AES-256-GCM at-rest encryption (`CREDENTIALS_ENCRYPTION_KEY`), shared live across all gateway PEPs with zero restarts.
-- **Trusted path binding**: Lookups use only the canonical request path and server-configured `UPSTREAM_PATH_PREFIX` (never client-supplied `X-Agent-Resource`), matching longest segment prefix with exact `agent_id` override over wildcard `*`.
+- **Resolution and failure**: A matching static provider route takes precedence over the console store. Store lookups prefer an exact `agent_id` over `*`. If neither source matches, forwarding continues without an injected credential; a configured credential that cannot be acquired or injected stops the request and is audited.
+- **Trusted path binding**: Lookups use the canonical request path and, for the console store, server-configured `UPSTREAM_PATH_PREFIX`, never client-supplied `X-Agent-Resource`. Static routes match the longest path-segment prefix.
+- **Header isolation**: When injecting a credential, the gateway strips agent-supplied authentication headers and uses the configured injection rule. It also removes echoed authentication headers from the upstream response.
 - **Write-only & zeroized**: Secret values are never returned by GET/POST APIs, never written to logs or `audit_events`, and are zeroed in memory (`clear`) as soon as forwarding finishes.
 
-See [Upstream-Credentials.md](Upstream-Credentials.md) for setup and [API.md](API.md#5-upstream-credentials-api) for the full API reference.
+See [Upstream-Credentials.md](Upstream-Credentials.md) for configuration and operations, and [API.md](API.md#5-upstream-credentials-api-8080--8083) for the management API.
 
 ---
 
