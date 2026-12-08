@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -24,6 +26,11 @@ type provider struct {
 	agent     string
 	resource  string
 	baoPath   string
+	cacheTTL  time.Duration
+	cacheMu   sync.Mutex
+	cached    []byte
+	expires   time.Time
+	timer     *time.Timer
 }
 
 func (p *provider) serveHTTP(w http.ResponseWriter, r *http.Request) {
@@ -73,25 +80,55 @@ func (p *provider) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, p.baoURL+p.baoPath, nil)
-	if err != nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	value, status := p.credential(r.Context())
+	if status == http.StatusNotFound {
+		http.NotFound(w, r)
 		return
+	}
+	if status != http.StatusOK {
+		http.Error(w, "unavailable", status)
+		return
+	}
+	defer clear(value)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(struct {
+		Type  string `json:"type"`
+		Value []byte `json:"value"`
+	}{"api_key", value})
+}
+
+func (p *provider) credential(ctx context.Context) ([]byte, int) {
+	if p.cacheTTL > 0 {
+		p.cacheMu.Lock()
+		defer p.cacheMu.Unlock()
+		if ctx.Err() != nil {
+			return nil, http.StatusServiceUnavailable
+		}
+		if len(p.cached) > 0 && time.Now().Before(p.expires) {
+			return append([]byte(nil), p.cached...), http.StatusOK
+		}
+		clear(p.cached)
+		p.cached = nil
+		if p.timer != nil {
+			p.timer.Stop()
+			p.timer = nil
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baoURL+p.baoPath, nil)
+	if err != nil {
+		return nil, http.StatusServiceUnavailable
 	}
 	req.Header.Set("X-Vault-Token", p.token)
 	resp, err := p.client.Do(req)
 	if err != nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
+		return nil, http.StatusServiceUnavailable
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		http.NotFound(w, r)
-		return
+		return nil, http.StatusNotFound
 	}
 	if resp.StatusCode != http.StatusOK {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
+		return nil, http.StatusServiceUnavailable
 	}
 	var data struct {
 		Data struct {
@@ -101,14 +138,35 @@ func (p *provider) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&data); err != nil || data.Data.Data.Value == "" {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
+		return nil, http.StatusServiceUnavailable
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(struct {
-		Type  string `json:"type"`
-		Value []byte `json:"value"`
-	}{"api_key", []byte(data.Data.Data.Value)})
+	value := []byte(data.Data.Data.Value)
+	if p.cacheTTL > 0 {
+		p.cached = append([]byte(nil), value...)
+		p.expires = time.Now().Add(p.cacheTTL)
+		expires := p.expires
+		p.timer = time.AfterFunc(p.cacheTTL, func() {
+			p.cacheMu.Lock()
+			defer p.cacheMu.Unlock()
+			if p.expires.Equal(expires) {
+				clear(p.cached)
+				p.cached = nil
+				p.timer = nil
+			}
+		})
+	}
+	return value, http.StatusOK
+}
+
+func parseCacheTTL(raw string) (time.Duration, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	ttl, err := time.ParseDuration(raw)
+	if err != nil || ttl < 0 {
+		return 0, errors.New("CREDENTIAL_DEMO_CACHE_TTL must be a non-negative duration such as 0 or 30s")
+	}
+	return ttl, nil
 }
 
 func upstream(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +187,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "upstream" {
 		server := &http.Server{Addr: ":8095", Handler: http.HandlerFunc(upstream), ReadHeaderTimeout: 5 * time.Second}
 		log.Fatal(server.ListenAndServe())
+	}
+	cacheTTL, err := parseCacheTTL(os.Getenv("CREDENTIAL_DEMO_CACHE_TTL"))
+	if err != nil {
+		log.Fatal(err)
 	}
 	socket := "/run/credential-provider/provider.sock"
 	if info, err := os.Lstat(socket); err == nil {
@@ -155,6 +217,7 @@ func main() {
 	p := &provider{
 		baoURL:   "http://openbao:8200",
 		token:    token,
+		cacheTTL: cacheTTL,
 		provider: "demo-openbao", reference: "demo-search", agent: "credential-demo-agent",
 		resource: "/credential-demo", baoPath: "/v1/secret/data/gateway/search",
 		client: &http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {

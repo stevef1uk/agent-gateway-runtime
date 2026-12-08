@@ -119,7 +119,8 @@ where needed, and protect the container host. A process that can connect can
 request credentials; one that can replace the socket can impersonate the
 provider. The protocol is not authenticated independently of socket access;
 do not expose it through a TCP proxy. Providers can see secrets and request
-identity metadata and must not log them. There is no credential cache.
+identity metadata and must not log them. The gateway does not cache external
+credentials; an external provider may implement its own cache.
 For a real store integration, use an independently secured provider with
 least-privilege store access, authenticated encrypted store connections,
 securely provisioned credentials, and appropriate secret rotation. The
@@ -151,7 +152,8 @@ an independently implemented or adapted provider.
    field, and return it as an `api_key`. Enforce the permitted provider ID,
    reference, resource, agent identities and actions in the provider; never
    treat an arbitrary reference as an unrestricted OpenBao path. The provider
-   must read the current value after rotation and fail closed on errors.
+   must bound any cache lifetime, pick up rotation after expiry, and fail
+   closed when no valid cached key is available and the store fails.
 3. Configure the **gateway serving API Ninjas**, not merely the Console or
    another gateway. For the local Compose `catalog-demo` gateway, save a
    combined credential config such as:

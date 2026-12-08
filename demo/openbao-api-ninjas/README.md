@@ -5,7 +5,7 @@ This local demo adds an OpenBao-backed provider to the existing
 separate provider in `../credential-provider`, configured for one reference,
 agent (`api-ninjas-demo-agent`), resource (`/api-catalog-demo`), and `read`
 action. The key is read from KV v2 `secret/gateway/api-ninjas` on each
-authorized request; the Console does not store or manage it.
+cache miss after authorization; the Console does not store or manage it.
 
 Choose the [scripted walkthrough](#try-a-real-api-ninjas-key-locally) or the
 [Console walkthrough](../../docs/UI-Walkthrough.md#try-api-ninjas-with-an-openbao-credential)
@@ -40,8 +40,12 @@ sequenceDiagram
     alt Authorized
         Z-->>G: Allow
         G->>P: Request api-ninjas-key over Unix socket
-        P->>B: Read secret using OpenBao token
-        B-->>P: API key
+        alt Provider cache hit
+            Note over P: Use unexpired cached key
+        else Cache miss or expired
+            P->>B: Read secret using OpenBao token
+            B-->>P: API key
+        end
         P-->>G: API key
         G->>N: Forward request with X-Api-Key
         N-->>G: API response
@@ -63,8 +67,8 @@ sequenceDiagram
    adapter and the reference `api-ninjas-key`. The adapter sends the reference
    and verified request context to the separate `bao-ninjas-provider`
    container over HTTP on a shared Unix socket. The provider checks the
-   allowed agent, resource, action and reference, then maps the reference to
-   `secret/gateway/api-ninjas` and reads its `value` from OpenBao.
+   allowed agent, resource, action and reference. On a cache miss it maps the
+   reference to `secret/gateway/api-ninjas` and reads its `value` from OpenBao.
 4. **Forward:** The provider returns the key to the gateway. The gateway
    injects it as `X-Api-Key` in the server-to-server request to API Ninjas;
    the agent uses its own delegated token, not the upstream key. Audit records
@@ -72,16 +76,37 @@ sequenceDiagram
 
 The gateway does **not** connect to OpenBao directly or need its token: the
 provider owns that connection. A different provider can implement the same
-socket protocol without rebuilding the gateway. This demo reads OpenBao on
-each authorized request, so rotation is picked up on the next request. If
-the provider is unavailable for a matched route, the gateway fails closed
-instead of forwarding the request.
+socket protocol without rebuilding the gateway. The provider caches the key
+in memory for 30 seconds by default; the gateway still authorizes each
+request. If the provider is unavailable for a matched route, the gateway
+fails closed instead of forwarding the request.
 
 The socket directory's filesystem permissions are the gateway/provider trust
 boundary. In this demo, the provider uses a public root token and plaintext
 HTTP to OpenBao on the Compose network; these are **not production controls**.
 See the [external-provider guidance](../../docs/Upstream-Credentials.md#external-providers-over-a-unix-socket)
 for the protocol and production security requirements.
+
+### Configure the credential cache
+
+Set `OPENBAO_CACHE_TTL` in `demo/.env` or export it before starting the
+Compose overlay. It accepts a Go duration such as `30s` or `1m`; the default
+is `30s`. Set it to `0` to disable caching and read OpenBao for every
+authorized request. Invalid or negative values prevent the provider from
+starting. Recreate the provider after changing the setting; for example, from
+`demo/`:
+
+```bash
+OPENBAO_CACHE_TTL=0 bash openbao-api-ninjas/run.sh
+```
+
+Only the key is cached, in the provider process, after the provider's request
+checks; authorization still runs at the gateway on every request. Rotation
+or revocation can take up to the TTL to be observed. If OpenBao is unavailable,
+an unexpired cached key can still be used; after expiry the provider fails
+closed rather than serving stale data. If the provider itself is unavailable,
+the gateway fails closed immediately. The provider health check reports
+OpenBao's health even while an unexpired key can still be served.
 
 ## Test without an API Ninjas account
 
@@ -95,8 +120,9 @@ bash openbao-api-ninjas/test.sh
 This starts a separate Compose project named `openbao-ninjas-test` on
 loopback ports 15556 and 18080-18082 and 18095. It uses a dummy key and a
 local fake API, not API Ninjas. It verifies injection, authorization, audit,
-rotation, provider outage and recovery. The test resets its fixture key each
-time; do not use this project for real credentials. Port overrides are
+cache expiry and disabled caching, rotation, provider outage and recovery.
+The test uses a three-second TTL, then disables it, and resets its fixture key
+each time; do not use this project for real credentials. Port overrides are
 `NINJAS_DEX_PORT`, `NINJAS_GATEWAY_PORT`, `NINJAS_AUTHZ_PORT`,
 `NINJAS_TOKENSVC_PORT` and `NINJAS_UPSTREAM_PORT`. Set
 `NINJAS_TEST_PROJECT` to isolate the Compose project name.
@@ -150,7 +176,8 @@ working local Console setup; see the [UI walkthrough](../../docs/UI-Walkthrough.
 
    The loader reads the ignored file and sends the key to OpenBao via stdin;
    it does not display the value. Run `bash openbao-api-ninjas/load-key.sh`
-   to rotate the value or reload it after the dev server restarts. Never
+   to rotate the value or reload it after the dev server restarts. A cached
+   previous value may remain in use until its TTL expires. Never
    paste the key into the Console: Console credentials go to Postgres.
 3. Optionally, follow the [Console walkthrough](../../docs/UI-Walkthrough.md#try-api-ninjas-with-an-openbao-credential)
    instead of the scripted delegation, to create and inspect it interactively.

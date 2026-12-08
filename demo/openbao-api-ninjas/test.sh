@@ -5,6 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source ./local-demo-auth.sh
 
 project="${NINJAS_TEST_PROJECT:-openbao-ninjas-test}"
+export OPENBAO_CACHE_TTL=3s
 compose() {
   docker compose --project-directory . -p "$project" \
     -f openbao-api-ninjas/test-compose.yml -f openbao-api-ninjas/compose.yml "$@"
@@ -83,10 +84,29 @@ ADMIN_TOKEN=local-demo-only-admin-token \
   NINJAS_DEX_PORT="${NINJAS_DEX_PORT:-15556}" \
   bash openbao-api-ninjas/check.sh
 
+assert_code 200 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "cache warmed"
 put_fixture_key rotated-demo-key
-assert_code 401 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "rotated key fetched immediately"
+assert_code 200 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "cached key used before TTL expiry"
+sleep 3.2
+assert_code 401 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "rotated key fetched after TTL expiry"
 put_fixture_key credential-demo-key
-assert_code 200 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "restored key fetched immediately"
+assert_code 401 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "rotated key remains cached before expiry"
+sleep 3.2
+assert_code 200 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "restored key fetched after TTL expiry"
+export OPENBAO_CACHE_TTL=0
+provider_stopped=1
+compose up -d --no-deps --force-recreate bao-ninjas-provider >/dev/null
+provider_stopped=0
+for _ in {1..20}; do
+  if [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" = 200 ]; then
+    break
+  fi
+  sleep 1
+done
+put_fixture_key rotated-demo-key
+assert_code 401 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "zero TTL fetches rotated key immediately"
+put_fixture_key credential-demo-key
+assert_code 200 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "zero TTL fetches restored key immediately"
 provider_stopped=1
 compose stop bao-ninjas-provider >/dev/null
 assert_code 503 "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url")" "provider outage fails closed"

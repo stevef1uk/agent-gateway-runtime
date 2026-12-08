@@ -24,6 +24,7 @@ services:
     build: ./credential-provider
     environment:
       CREDENTIAL_DEMO_MODE: api-ninjas
+      CREDENTIAL_DEMO_CACHE_TTL: "${OPENBAO_CACHE_TTL:-30s}"
       BAO_TOKEN: credential-demo-root
     volumes:
       - bao-ninjas-socket:/run/credential-provider
