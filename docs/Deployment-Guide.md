@@ -69,7 +69,7 @@ as:
 
 ```bash
 docker pull stevef1uk/agent-gateway-authz:1.0.17
-docker pull stevef1uk/agent-gateway-gateway:1.0.38
+docker pull stevef1uk/agent-gateway-gateway:1.0.39
 docker pull stevef1uk/agent-gateway-tokensvc:1.0.11
 docker pull stevef1uk/agent-gateway-web:1.0.64
 ```
@@ -180,15 +180,13 @@ images, not Docker Hub releases. They exist only in the local container
 engine where they were built and are not transferable by copying `demo/.env`
 to another machine. Select this option only if the `docker image inspect`
 command above succeeds on the machine running Compose. Otherwise choose
-option B and remove the four `*_IMAGE` overrides from `demo/.env`; Compose
-will then use the published, digest-pinned defaults.
+option B and set the signed image overrides below.
 
-**B. Run the current published, signed main release instead.** From the
-runtime repository root, verify its signatures:
-
-```bash
-./verify-images.sh
-```
+**B. Run the previously signed main release instead.** The current Compose
+default gateway `1.0.39` is awaiting a signature. To verify the previously
+signed gateway `1.0.38`, use the Cosign command in the
+[image verification guide](Container-Image-Security.md). `./verify-images.sh`
+checks the current Compose defaults and fails until `1.0.39` is signed.
 
 Then put these current immutable references in `demo/.env`:
 
@@ -201,8 +199,8 @@ WEB_IMAGE=docker.io/stevef1uk/agent-gateway-web:1.0.64@sha256:c5fc9505a06ef2126b
 
 These public image digests are built for the runtime demo's matching demo
 decryption key and licence. Keep `demo/keys/` as supplied for that demo; do
-not substitute local-activation or hosted-tenant keys. This published release
-is signed but was not the image set STRIX tested.
+not substitute local-activation or hosted-tenant keys. The `1.0.38` gateway
+image is signed but was not the image set STRIX tested.
 
 #### 2. Start an HTTPS endpoint for local Dex
 

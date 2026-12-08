@@ -63,9 +63,9 @@ If a static route in `CREDENTIALS_*_PATH` matches a request path, it takes prece
 
 ### External providers over a Unix socket
 
-The `external` adapter is available in staged gateway image `1.0.39`; the
-default Compose gateway `1.0.38` does not include it. The staged image is not
-covered by the current main-release signatures. With a gateway build that
+The `external` adapter is available in the default Compose gateway image
+`1.0.39`. This image is not yet covered by the current main-release
+signatures. With a gateway build that
 includes the adapter, an independently deployed provider can be selected
 without rebuilding the gateway.
 

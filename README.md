@@ -90,7 +90,7 @@ One of the project's demonstrations explores this under **prompt injection**. Th
 
 ## Try it yourself
 
-The repository includes a local demonstration stack. Requirements are Docker Engine 24+ or Podman 4.7+, Compose, and `curl` (`jq` is optional). The short walkthrough below uses the signed, digest-pinned main images by default; the exact local image IDs used by STRIX and published-image verification steps are in the [image verification guide](docs/Container-Image-Security.md).
+The repository includes a local demonstration stack. Requirements are Docker Engine 24+ or Podman 4.7+, Compose, and `curl` (`jq` is optional). The walkthrough uses digest-pinned main images; gateway `1.0.39` is awaiting a publisher signature. See the [image verification guide](docs/Container-Image-Security.md).
 
 `./ensure-secrets.sh` creates the ignored `demo/.env` from `.env.example` if
 it does not exist, generates independent local secrets, and restricts the
@@ -98,7 +98,7 @@ file to your user. You do not need to copy `.env` from another machine; do
 not reuse a file containing machine-local image overrides or credentials.
 
 After `git pull`, Compose containers and an existing `demo/.env` are not
-updated automatically. To use the current signed image defaults, comment out
+updated automatically. To use the current image defaults, comment out
 any `AUTHZ_IMAGE`, `TOKENSVC_IMAGE`, `GATEWAY_IMAGE` and `WEB_IMAGE` lines in
 `demo/.env` and unset those variables in your shell if they were exported.
 Keep your existing secrets and other settings. Run the startup commands below

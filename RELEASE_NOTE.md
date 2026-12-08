@@ -2,17 +2,22 @@
 
 **Release date:** 2026-12-08
 
-**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.38`, Web `1.0.64`
+**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.39`, Web `1.0.64`
 
 This release adds the Pluggable Credential Broker and Console Credential Vault
 (for both REST APIs and MCP servers) on top of the multi-layer GCRA rate
 limiting and DoS protection across the gateway and egress proxy. All four
 images are multi-platform and include BuildKit SBOM and provenance
-attestations. Each image digest is signed with keyless Cosign through the
-main-branch GitHub Actions workflow.
+attestations. Gateway `1.0.39` is awaiting a keyless Cosign signature from
+the main-branch GitHub Actions workflow; the other listed image digests have
+been signed.
 
 ## Main image change
 
+- **External credential providers (`gateway 1.0.39`)**: separately deployed
+  providers can supply credentials over a restricted Unix socket without a
+  gateway rebuild. See [Upstream Credentials](docs/Upstream-Credentials.md)
+  and the local [OpenBao demo](docs/Demos.md#credential-provider-demo--mock-and-openbao).
 - **Credential mirror fix (`web 1.0.64`)**: MCP credential deletion now
   matches the mirrored credential by resource and agent, and mirror failures
   are reported so operators can retry.
@@ -96,19 +101,19 @@ configuration before treating the remaining findings as closed.
 ## Published images and verification
 
 The table below records the multi-platform OCI index digests for the versioned
-main images. Compose pins these immutable digests. The `latest` aliases were
-updated after signing and resolve to the same digests.
+main images. Compose pins these immutable digests. Gateway `latest` points to
+`1.0.39`, which has not yet been signed.
 
 | Service | Version | OCI index digest |
 |---|---|---|
 | Authz | `1.0.17` | `sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | TokenSvc | `1.0.11` | `sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
-| Gateway | `1.0.38` | `sha256:6591f0a74bf94f1d722008bac209b92d97c44d34cc66a489f883535b9b2faab0` |
+| Gateway | `1.0.39` | `sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3` |
 | Web | `1.0.64` | `sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935` |
 
 BuildKit attaches SPDX SBOM and SLSA provenance attestations to each image
-index. Cosign signs the complete OCI index digest, including its attestation
-descriptors. The signatures use this identity:
+index. When signed, Cosign authenticates the complete OCI index digest,
+including its attestation descriptors. The main workflow uses this identity:
 
 ```text
 https://github.com/stevef1uk/agent-gateway/.github/workflows/sign-main-images.yml@refs/heads/main
@@ -120,9 +125,10 @@ with OIDC issuer:
 https://token.actions.githubusercontent.com
 ```
 
-To re-verify the signatures, run `./verify-images.sh` from the repository
-root. See [Container Image Security](docs/Container-Image-Security.md) for the
-full digest and SBOM verification steps.
+To verify the current digests, run `./verify-images.sh` from the repository
+root. The gateway check fails until `1.0.39` is signed. See
+[Container Image Security](docs/Container-Image-Security.md) for the full
+digest and SBOM verification steps.
 
 The image refresh does not include managed-tier (`_m`), AWS (`_l`), Azure
 (`_azure`), or GCP (`_g`) image streams.
