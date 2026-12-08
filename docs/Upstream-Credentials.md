@@ -128,6 +128,84 @@ general-purpose production connector.
 
 See the [local mock and OpenBao demonstration](Demos.md#credential-provider-demo--mock-and-openbao).
 
+### Using OpenBao for an API Ninjas key
+
+The Console's credential fields write to Postgres, **not OpenBao**. To keep an
+API Ninjas key in OpenBao, provision the secret there separately and configure
+an external provider to retrieve it. The included OpenBao provider only
+supports the fixed demo agent, route, reference and secret path; it cannot be
+configured for API Ninjas without modification. The following is an integration
+recipe for an independently implemented or adapted provider, not a
+ready-to-run configuration with the supplied fixture.
+
+1. Deploy a secured, persistent OpenBao instance with a KV v2 mount, for
+   example `secret`. Provision the API Ninjas key as the `value` field at
+   `secret/gateway/api-ninjas` using your organization's secret provisioning
+   process. Do not put the key in Git, a URL, a shell command, or logs. Grant
+   the provider's OpenBao identity only the required read access to
+   `secret/data/gateway/api-ninjas`; authenticate using a dedicated,
+   short-lived identity and a verified TLS connection. Protect and rotate that
+   identity and the API key. Do not use the demo's root token or dev server.
+2. Deploy a trusted provider implementing the Unix-socket protocol above.
+   Configure it to map `api-ninjas-key` to that KV v2 path, read its `value`
+   field, and return it as an `api_key`. Enforce the permitted provider ID,
+   reference, resource, agent identities and actions in the provider; never
+   treat an arbitrary reference as an unrestricted OpenBao path. The provider
+   must read the current value after rotation and fail closed on errors.
+3. Configure the **gateway serving API Ninjas**, not merely the Console or
+   another gateway. For the local Compose `catalog-demo` gateway, save a
+   combined credential config such as:
+
+   ```json
+   {
+     "credential_providers": [
+       {
+         "id": "openbao",
+         "type": "external",
+         "config": {"socket": "/run/credential-provider/provider.sock"}
+       }
+     ],
+     "credential_routing": [
+       {
+         "resource": "/api-catalog-demo",
+         "credential_provider": "openbao",
+         "credential_reference": "api-ninjas-key",
+         "injection": {"type": "api_key", "header": "X-Api-Key"}
+       }
+     ]
+   }
+   ```
+
+   The route covers `/api-catalog-demo` and its subpaths. It intentionally
+   omits `upstream`, so the dedicated gateway uses its configured
+   `UPSTREAM_URL` and normal prefix rewrite. Set
+   `CATALOG_DEMO_UPSTREAM_URL=https://api.api-ninjas.com` for both Console
+   and gateway, as in the [API Ninjas walkthrough](UI-Walkthrough.md). Mount
+   the config read-only into `gateway-api-catalog-demo`, set
+   `CREDENTIALS_CONFIG_PATH` to its container path, and share the protected
+   provider socket directory with that gateway. Recreate it after configuration
+   changes. The credential demo overlay configures `gateway`, **not**
+   `gateway-api-catalog-demo`; it does not perform this wiring.
+4. In the Console, provision `catalog-demo` with the matching API Ninjas URL
+   and create a delegation restricted to the required agent, paths and
+   actions. Leave the optional upstream credential as **None**: entering it
+   there stores it in Postgres. Static credential routes take precedence over
+   existing Console credentials, so remove any obsolete Console credential
+   separately if required.
+5. Test an authorized request with a revocable key. Confirm the upstream
+   response and an audit event with `credential_provider=openbao` and
+   `credential_outcome=acquired`; acquisition alone does not prove that the
+   upstream accepted the key. Test a denied request, key rotation and provider
+   unavailability without exposing the key. A matched route whose provider
+   is unavailable fails closed; a path that does not match a static route can
+   fall back to the Console store or no injected credential, so verify your
+   route coverage before sending traffic.
+
+OpenBao owns the key lifecycle in this setup: Console credential management
+does not create, rotate or delete that OpenBao secret. The gateway image need
+not be rebuilt to deploy the provider, but a suitable provider must be built
+or obtained and operated separately.
+
 ---
 
 ## 4. Operator & Admin API Reference

@@ -306,6 +306,11 @@ WEB_ADMIN_EMAILS=alice@example.com \
 docker compose up -d
 ```
 
+For an API Ninjas key stored in OpenBao instead of the Console's Postgres
+store, see [Using OpenBao for an API Ninjas key](Upstream-Credentials.md#using-openbao-for-an-api-ninjas-key).
+The supplied OpenBao provider is a fixed test fixture, not a configurable
+API Ninjas connector.
+
 ### Optional: add and verify an upstream credential
 
 The public JSONPlaceholder example does not need a credential. **Do not send
