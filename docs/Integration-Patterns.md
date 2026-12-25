@@ -257,10 +257,15 @@ MCP server on a Raspberry Pi k3s cluster fronted by a public website:
 Legacy agents carry their back-end credentials (API keys, service tokens).
 Treatment options, in escalation order:
 
-1. **Leave them; add ours.** The gateway requires the delegation token in
-   `Authorization`; keep the back-end credential in another header the backend
-   still accepts (the gateway forwards request headers). Fastest cutover, and
-   the back end's own auth still works as your second gate.
+1. **Move upstream credentials into the gateway broker (recommended).**
+   Starting in `gateway 1.0.40`, the reverse proxy unconditionally strips
+   inbound `Authorization`, `DPoP`, `Proxy-Authorization`, and `X-API-Key`
+   headers before forwarding upstream — delegated Agent Gateway JWTs and
+   client-supplied auth headers are never passed through. Store the back-end
+   API key, Bearer token, or Basic credential in the gateway's
+   [Upstream Credentials](Upstream-Credentials.md) vault or pluggable
+   credential provider so the gateway injects it only after authorization and
+   approval succeed.
 2. **Rotate out.** Once the gateway is the front door, back-end credentials
    can be re-scoped to "issued to the gateway service account only", which is
    a security improvement the whole platform gets for free: agents no longer

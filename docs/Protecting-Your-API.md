@@ -68,8 +68,12 @@ The decision maps to HTTP like this:
 > **Need to authenticate to your upstream API without giving the agent the API key?**
 > Store the upstream API key, Bearer token, or Basic credential in the Console
 > (**Protected APIs & MCP Servers → 🔑 Credentials** or Onboarding Wizard Step 1),
-> or attach a pluggable credential provider. The gateway injects it strictly after
-> authorization and human approval. See [Upstream-Credentials.md](Upstream-Credentials.md).
+> or attach a pluggable credential provider. Starting in `gateway 1.0.40`, inbound
+> `Authorization`, `DPoP`, `Proxy-Authorization`, and `X-API-Key` headers are
+> unconditionally stripped before forwarding (even when no upstream credential is
+> configured), so delegated JWTs are never forwarded upstream; configured
+> upstream credentials are injected strictly after authorization and human
+> approval. See [Upstream-Credentials.md](Upstream-Credentials.md).
 
 ---
 

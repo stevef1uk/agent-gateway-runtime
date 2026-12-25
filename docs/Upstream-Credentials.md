@@ -16,8 +16,8 @@ Every request follows the same enforcement order:
 4. **Resolve & Acquire Credential**: Strictly *after* authorization and approval succeed, the gateway resolves the credential for the canonical governed path:
    - First checking any static pluggable provider routes configured via `CREDENTIALS_*_PATH` (`mock`, or `external` in gateway builds that include the adapter).
    - Otherwise checking the **Console-managed credential store** (`console-store`) for the governed path (e.g., `/mcp`, `/mcp-emotion`, `/api-refunds`), preferring an exact `agent_id` override over the wildcard `*` entry.
-5. **Strip & Inject**: Agent-supplied authentication headers (`Authorization`, `Proxy-Authorization`, `X-API-Key`, `DPoP`, and the target header) and spoofed identity headers are stripped. The gateway injects the upstream credential using the trusted `InjectionConfig`.
-6. **Forward, Scrub & Audit**: The request is forwarded upstream, echoed authentication headers are stripped from the upstream response, secret bytes are zeroed in memory, and the audit event records only `credential_provider`, `credential_ref`, and `credential_outcome` — **never** secret material.
+5. **Strip & Inject**: Agent-supplied authentication headers (`Authorization`, `Proxy-Authorization`, `X-API-Key`, `DPoP`) and spoofed identity headers are **unconditionally stripped** before upstream forwarding (`gateway >= 1.0.40`) — even on routes with no configured upstream credential — so delegated Agent Gateway JWTs are never forwarded upstream. When a credential is configured for the route, any custom target header is also stripped and the gateway injects the upstream credential using the trusted `InjectionConfig`.
+6. **Forward, Scrub & Audit**: The request is forwarded upstream, echoed authentication headers (`Authorization`, `Proxy-Authorization`, `X-API-Key`, `DPoP`, plus any custom injected header) are unconditionally stripped from the upstream response, secret bytes are zeroed in memory, and the audit event records only `credential_provider`, `credential_ref`, and `credential_outcome` — **never** secret material.
 
 ---
 

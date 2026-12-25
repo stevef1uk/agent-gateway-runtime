@@ -389,10 +389,16 @@ human consent. Keep these implementation boundaries in mind:
   and `X-Agent-Tool` overrides. To enforce path/method rules for untrusted
   callers, strip or reject those headers at a trusted ingress before the PEP;
   these tutorial curls do not send them.
-- Treat the upstream as a trusted recipient: the reverse proxy can forward
-  request headers, including `Authorization`. These commands use only local
-  demo credentials. Configure credential stripping/replacement at the upstream
-  hop before routing real credentials to a third party.
+- **Inbound agent credentials are never forwarded upstream (`gateway >= 1.0.40`):**
+  the reverse proxy unconditionally strips `Authorization`, `DPoP`,
+  `Proxy-Authorization`, and `X-API-Key` after authentication/authorization and
+  before forwarding to `UPSTREAM_URL` — even when no upstream credential
+  injection is configured — and strips any echoed authentication headers from
+  upstream responses. Delegated Agent Gateway JWTs are never sent to
+  third-party upstreams like Open-Meteo. (Verified identity context headers
+  `X-Auth-User`, `X-Auth-Agent`, `X-Delegation-ID`, and `X-Request-ID` are
+  still set on forwarded requests; if your upstream API requires its own API
+  key or token, configure it via [Upstream Credentials](Upstream-Credentials.md).)
 - The shared base Compose stack uses development credentials and publishes
   its authz/token/Dex ports. Use it locally. Deploy your own identity provider,
   secrets, TLS and restricted management access for real use.
