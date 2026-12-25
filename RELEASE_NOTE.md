@@ -2,7 +2,7 @@
 
 **Release date:** 2026-12-08
 
-**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.39`, Web `1.0.64`
+**Image versions:** Authz `1.0.17`, TokenSvc `1.0.11`, Gateway `1.0.40`, Web `1.0.64`
 
 This release adds the Pluggable Credential Broker and Console Credential Vault
 (for both REST APIs and MCP servers) on top of the multi-layer GCRA rate
@@ -13,6 +13,11 @@ main-branch GitHub Actions workflow.
 
 ## Main image change
 
+- **Upstream auth-header isolation (`gateway 1.0.40`)**: unconditionally strips
+  inbound agent authentication headers (`Authorization`, `DPoP`,
+  `Proxy-Authorization`, `X-API-Key`) before upstream forwarding (preserving
+  configured upstream credential injection afterward) and sanitizes echoed auth
+  headers on reverse-proxy responses.
 - **External credential providers (`gateway 1.0.39`)**: separately deployed
   providers can supply credentials over a restricted Unix socket without a
   gateway rebuild. See [Upstream Credentials](docs/Upstream-Credentials.md)
@@ -101,13 +106,13 @@ configuration before treating the remaining findings as closed.
 
 The table below records the multi-platform OCI index digests for the versioned
 main images. Compose pins these immutable digests. Gateway `latest` points to
-the signed `1.0.39` digest.
+the signed `1.0.40` digest.
 
 | Service | Version | OCI index digest |
 |---|---|---|
 | Authz | `1.0.17` | `sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | TokenSvc | `1.0.11` | `sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
-| Gateway | `1.0.39` | `sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3` |
+| Gateway | `1.0.40` | `sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2` |
 | Web | `1.0.64` | `sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935` |
 
 BuildKit attaches SPDX SBOM and SLSA provenance attestations to each image

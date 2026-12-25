@@ -5,7 +5,7 @@
 #   up -d --wait tokensvc gateway-weather
 services:
   gateway-weather:
-    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.39@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3}
+    image: ${GATEWAY_IMAGE:-docker.io/stevef1uk/agent-gateway-gateway:1.0.40@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2}
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     ports: ["127.0.0.1:${WEATHER_HOST_PORT:-8087}:8080"]

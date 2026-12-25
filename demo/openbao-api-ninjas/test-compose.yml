@@ -69,7 +69,7 @@ services:
       retries: 20
 
   gateway-api-catalog-demo:
-    image: docker.io/stevef1uk/agent-gateway-gateway:1.0.39@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3
+    image: docker.io/stevef1uk/agent-gateway-gateway:1.0.40@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2
     environment:
       AUTHZ_URL: http://authz:8081
       AUTHZ_READ_TOKEN: agent-gateway-demo-authz-read

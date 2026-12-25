@@ -3,8 +3,8 @@
 This guide is for users who want to verify that an Agent Gateway image digest
 was approved by its publisher before running it.
 
-**Current gateway status:** Compose and `latest` select gateway `1.0.39`
-(`sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3`).
+**Current gateway status:** Compose and `latest` select gateway `1.0.40`
+(`sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2`).
 That digest is signed by the main-release workflow and independently verified
 with Cosign.
 
@@ -49,7 +49,7 @@ digests; do not use the main-release identity to verify them.
 For a public Docker Hub tag, inspect the registry manifest with Docker Buildx:
 
 ```bash
-docker buildx imagetools inspect docker.io/stevef1uk/agent-gateway-gateway:1.0.39
+docker buildx imagetools inspect docker.io/stevef1uk/agent-gateway-gateway:1.0.40
 ```
 
 Use the digest only when it matches the publisher's trusted release record.
@@ -69,7 +69,7 @@ OIDC_ISSUER='https://token.actions.githubusercontent.com'
 cosign verify \
   --certificate-identity "$SIGNER_ID" \
   --certificate-oidc-issuer "$OIDC_ISSUER" \
-  'docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3'
+  'docker.io/stevef1uk/agent-gateway-gateway@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2'
 ```
 
 If the publisher instead distributes a public key and its fingerprint through
@@ -89,13 +89,13 @@ The images below were built and published on 2026-12-08, then signed by the
 GitHub Actions workflow identity above. Each signature was independently
 verified with Cosign. These are multi-platform OCI image-index digests
 (`linux/amd64`, `linux/arm64`) with BuildKit SBOM and provenance attestations.
-The gateway `latest` alias points to the `1.0.39` digest in this table.
+The gateway `latest` alias points to the `1.0.40` digest in this table.
 
 | Image | Version tag | Verified image digest |
 |---|---|---|
 | Authz | `1.0.17` | `docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250` |
 | Token service | `1.0.11` | `docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876` |
-| Gateway | `1.0.39` | `docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3` |
+| Gateway | `1.0.40` | `docker.io/stevef1uk/agent-gateway-gateway@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2` |
 | Web | `1.0.64` | `docker.io/stevef1uk/agent-gateway-web@sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935` |
 
 To verify the current Compose defaults from the runtime repository root, run:
@@ -152,7 +152,7 @@ and will report no matching attestations. Inspect the index descriptors with:
 
 ```bash
 docker buildx imagetools inspect \
-  docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3
+  docker.io/stevef1uk/agent-gateway-gateway@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2
 ```
 
 Look for `unknown/unknown` attestation manifests and the

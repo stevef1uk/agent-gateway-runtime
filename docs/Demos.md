@@ -115,10 +115,10 @@ When you are done trying the demos, run `make clean` from the repo root (or `cd 
 
 This local-only demo exercises the same gateway image first with its built-in
 mock provider and then with a separately deployed OpenBao provider over a Unix
-socket. The default Compose gateway `1.0.39` contains the external adapter.
+socket. The default Compose gateway `1.0.40` contains the external adapter.
 The overlay explicitly selects the same image by digest.
 
-The `1.0.39` digest below is signed by the main-release workflow. Verify it
+The `1.0.40` digest below is signed by the main-release workflow. Verify it
 using the [image verification guide](Container-Image-Security.md).
 
 The overlay deliberately uses OpenBao **dev mode**, a public root token,
@@ -135,7 +135,7 @@ repository root:
 
 ```bash
 cd demo
-export CREDENTIAL_DEMO_IMAGE='docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3'
+export CREDENTIAL_DEMO_IMAGE='docker.io/stevef1uk/agent-gateway-gateway@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2'
 ./ensure-secrets.sh
 CREDENTIAL_DEMO_CONFIG=./credential-provider/mock.json \
   DEX_ISSUER_URL=http://dex:5556/dex OIDC_CONNECTOR_ID= WEB_ADMIN_EMAILS=alice@example.com \

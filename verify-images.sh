@@ -6,7 +6,7 @@ OIDC_ISSUER='https://token.actions.githubusercontent.com'
 images=(
   docker.io/stevef1uk/agent-gateway-authz@sha256:293459badab4fa262c9a6fe9cc32056915fa556477b15dbf1463388995709250
   docker.io/stevef1uk/agent-gateway-tokensvc@sha256:2d66dc557f7359b0dd92fe013ea912eda8a308bbcc8f87cfaf747c5cfaaea876
-  docker.io/stevef1uk/agent-gateway-gateway@sha256:08870ecaf67736de8c735b2523e1e0e103416ba0cf9ce735086710662ae206b3
+  docker.io/stevef1uk/agent-gateway-gateway@sha256:7b053ed355952773c516424f3ddbce53b50e64db446d5ea061df77342713fff2
   docker.io/stevef1uk/agent-gateway-web@sha256:c5fc9505a06ef2126b7c98b5c4165c97e513b5dd9d73a453751c5bd7cad71935
 )
 
