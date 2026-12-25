@@ -428,6 +428,7 @@ metadata:
     cert-manager.io/private-key-algorithm: ECDSA
     cert-manager.io/private-key-size: "384"
     cert-manager.io/private-key-rotation-policy: Always
+    traefik.ingress.kubernetes.io/router.middlewares: tenant-preprod-https-redirect@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -443,6 +444,10 @@ spec:
           - { path: /mcp, pathType: Prefix, backend: { service: { name: gateway-mcp, port: { number: 8080 } } } }
           - { path: /oauth, pathType: Prefix, backend: { service: { name: gateway-mcp, port: { number: 8080 } } } }
           - { path: /.well-known, pathType: Prefix, backend: { service: { name: gateway-mcp, port: { number: 8080 } } } }
+          - { path: /mcp-emotion, pathType: Prefix, backend: { service: { name: gateway-mcp-emotion, port: { number: 8080 } } } }
+          - { path: /api-geocoding, pathType: Prefix, backend: { service: { name: gateway-api-geocoding, port: { number: 8080 } } } }
+          - { path: /api-weather-archive, pathType: Prefix, backend: { service: { name: gateway-api-weather-archive, port: { number: 8080 } } } }
+          - { path: /api-weather, pathType: Prefix, backend: { service: { name: gateway-api-weather, port: { number: 8080 } } } }
           - { path: /, pathType: Prefix, backend: { service: { name: web, port: { number: 8083 } } } }
 ---
 # RBAC for the console onboarding API (T5/T6) + per-tenant Telegram config:
