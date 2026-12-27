@@ -71,6 +71,7 @@ metadata:
   namespace: tenant-preprod
 data:
   failed_hosts: ""
+  warned_delegations: ""
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -180,17 +181,127 @@ data:
       fi
     done
 
-    # 4. Save new failed state to ConfigMap
+    # 4. Check long-lived active delegations approaching expiry (via authz read-only API)
+    DELEG_CHECKED=0
+    DELEG_WARNED=0
+    PREV_WARNED=""
+    if [ -f "$CA_CERT" ] && [ -n "$TOKEN" ]; then
+      PREV_WARNED=$(echo "$RESP" | grep -o '"warned_delegations": *"[^"]*"' | awk -F'"' '{print $4}' || true)
+    fi
+    CURRENT_WARNED=""
+
+    if [ -n "${AUTHZ_URL:-}" ] && [ -n "${AUTHZ_READ_TOKEN:-}" ]; then
+      WARN_DAYS="${DELEGATION_WARN_DAYS:-7}"
+      MIN_LIFE_DAYS="${DELEGATION_MIN_LIFETIME_DAYS:-7}"
+      WARN_SECS=$((WARN_DAYS * 86400))
+      URGENT_SECS=86400
+      MIN_LIFE_SECS=$((MIN_LIFE_DAYS * 86400))
+      NOW_EPOCH=$(date -u +%s)
+
+      DELEGS_JSON=$(curl -s --connect-timeout 5 --max-time 10 \
+        -H "X-Authz-Read-Token: ${AUTHZ_READ_TOKEN}" \
+        "${AUTHZ_URL}/v1/delegations/?status=active&limit=200" 2>/dev/null || echo "")
+
+      # Parse each delegation object into: id|agent_id|created_at|expires_at|resources
+      # Split on {"id":"del- so nested objects (e.g. approval_rules) do not split a record.
+      PARSED=$(printf '%s' "$DELEGS_JSON" | awk '
+        BEGIN { RS="\\{\"id\":\"del-"; FS="" }
+        NR == 1 { next }
+        {
+          s = "\"id\":\"del-" $0
+          id = ""; ag = ""; cr = ""; ex = ""; res = ""
+          if (match(s, /"id":"[^"]+"/))         id  = substr(s, RSTART+6, RLENGTH-7)
+          if (match(s, /"agent_id":"[^"]+"/))   ag  = substr(s, RSTART+12, RLENGTH-13)
+          if (match(s, /"created_at":"[^"]+"/)) cr  = substr(s, RSTART+14, RLENGTH-15)
+          if (match(s, /"expires_at":"[^"]+"/)) ex  = substr(s, RSTART+14, RLENGTH-15)
+          if (match(s, /"resources":\[[^\]]*\]/)) {
+            res = substr(s, RSTART+13, RLENGTH-14)
+            gsub(/"/, "", res)
+          }
+          if (id != "" && ex != "") print id "|" ag "|" cr "|" ex "|" res
+        }
+      ')
+
+      parse_iso_epoch() {
+        # Strip fractional seconds and trailing Z -> "YYYY-MM-DD HH:MM:SS"
+        ts=$(echo "$1" | sed 's/\.[0-9]*Z$//; s/Z$//; s/T/ /')
+        date -u -D "%Y-%m-%d %H:%M:%S" -d "$ts" +%s 2>/dev/null || date -u -d "$ts" +%s 2>/dev/null || echo "0"
+      }
+
+      if [ -n "$PARSED" ]; then
+        echo "--- Checking active delegations (min lifetime >= ${MIN_LIFE_DAYS}d, warn <= ${WARN_DAYS}d) ---"
+        OLD_IFS="$IFS"
+        NL=$(printf '\n_')
+        IFS="${NL%_}"
+        for line in $PARSED; do
+          IFS="$OLD_IFS"
+          d_id=$(echo "$line" | cut -d'|' -f1)
+          d_agent=$(echo "$line" | cut -d'|' -f2)
+          d_created=$(echo "$line" | cut -d'|' -f3)
+          d_expires=$(echo "$line" | cut -d'|' -f4)
+          d_res=$(echo "$line" | cut -d'|' -f5)
+
+          ex_ep=$(parse_iso_epoch "$d_expires")
+          cr_ep=$(parse_iso_epoch "$d_created")
+          [ "$ex_ep" -gt 0 ] && [ "$cr_ep" -gt 0 ] || continue
+
+          # Skip short-lived ephemeral/interactive delegations (e.g. 30m or 12h)
+          life_secs=$((ex_ep - cr_ep))
+          if [ "$life_secs" -lt "$MIN_LIFE_SECS" ]; then
+            continue
+          fi
+
+          DELEG_CHECKED=$((DELEG_CHECKED + 1))
+          rem_secs=$((ex_ep - NOW_EPOCH))
+          rem_days=$((rem_secs / 86400))
+          rem_hours=$(((rem_secs % 86400) / 3600))
+          ex_short=$(echo "$d_expires" | sed 's/\.[0-9]*Z$/ UTC/; s/T/ /')
+
+          if [ "$rem_secs" -le "$WARN_SECS" ] && [ "$rem_secs" -gt 0 ]; then
+            DELEG_WARNED=$((DELEG_WARNED + 1))
+            if [ "$rem_secs" -le "$URGENT_SECS" ]; then
+              KEY="${d_id}:1d"
+              ICON="🚨"
+              TITLE="Delegation Expiring in <24h"
+            else
+              KEY="${d_id}:7d"
+              ICON="⚠️"
+              TITLE="Delegation Expiring Soon"
+            fi
+            CURRENT_WARNED="${CURRENT_WARNED} ${KEY}"
+            echo "  [WARN] ${d_agent} (${d_id}) expires ${ex_short} (${rem_days}d ${rem_hours}h left)"
+
+            case " $PREV_WARNED " in
+              *" $KEY "*) ALREADY_SENT=1 ;;
+              *) ALREADY_SENT=0 ;;
+            esac
+
+            if [ "$ALREADY_SENT" -eq 0 ]; then
+              echo "  >>> Sending delegation expiry alert for ${d_id} (${KEY})..."
+              MSG=$(printf '%s <b>%s</b>\n\n<b>Agent:</b> <code>%s</code>\n<b>Delegation:</b> <code>%s</code>\n<b>Resources:</b> <code>%s</code>\n<b>Expires:</b> %s (%sd %sh left)\n<b>Console:</b> https://preprod.agw.sjfisher.com' \
+                "$ICON" "$TITLE" "$d_agent" "$d_id" "$d_res" "$ex_short" "$rem_days" "$rem_hours")
+              send_telegram "$MSG"
+            fi
+          else
+            echo "  [OK]   ${d_agent} (${d_id}) expires ${ex_short} (${rem_days}d ${rem_hours}h left)"
+          fi
+        done
+        IFS="$OLD_IFS"
+      fi
+    fi
+
+    # 5. Save new state to ConfigMap
     CLEAN_FAILED=$(echo "$CURRENT_FAILED" | sed 's/^ *//;s/ *$//')
+    CLEAN_WARNED=$(echo "$CURRENT_WARNED" | sed 's/^ *//;s/ *$//')
     if [ -f "$CA_CERT" ] && [ -n "$TOKEN" ]; then
       curl -s --cacert "$CA_CERT" -H "Authorization: Bearer $TOKEN" \
         -H "Content-Type: application/strategic-merge-patch+json" \
         -X PATCH \
-        -d "{\"data\":{\"failed_hosts\":\"$CLEAN_FAILED\"}}" \
+        -d "{\"data\":{\"failed_hosts\":\"$CLEAN_FAILED\",\"warned_delegations\":\"$CLEAN_WARNED\"}}" \
         "https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/configmaps/endpoint-monitor-state" >/dev/null 2>&1 || true
     fi
 
-    echo "=== Summary: ${CHECKED_COUNT} checked, ${DOWN_COUNT} down. State updated. ==="
+    echo "=== Summary: ${CHECKED_COUNT} hosts checked (${DOWN_COUNT} down), ${DELEG_CHECKED} long-lived delegations checked (${DELEG_WARNED} expiring soon). State updated. ==="
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -234,6 +345,19 @@ spec:
                 # Optional: additional external hosts outside this cluster
                 - name: EXTRA_ENDPOINTS
                   value: ""
+                # Delegation expiry alerts (long-lived service delegations only)
+                - name: AUTHZ_URL
+                  value: "http://authz:8081"
+                - name: AUTHZ_READ_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: agentgw-secrets
+                      key: AUTHZ_READ_TOKEN
+                      optional: true
+                - name: DELEGATION_WARN_DAYS
+                  value: "7"
+                - name: DELEGATION_MIN_LIFETIME_DAYS
+                  value: "7"
               volumeMounts:
                 - name: script
                   mountPath: /scripts
